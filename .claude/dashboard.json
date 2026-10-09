@@ -1,0 +1,42 @@
+{
+  "tasks": "Task.md",
+  "stack": {
+    "frontend": "靜態 HTML＋原生 JS（65 頁）・LINE LIFF SDK・ECharts 5.5・qrcodejs",
+    "backend": "Supabase（Postgres＋RLS＋RPC、Storage）・Edge Functions ×9（Deno/TS）・LINE Messaging API・Resend 寄信・Claude API（TADA醬／選票與名片辨識）",
+    "deploy": "GitHub Pages（tada-ai.org.tw）・supabase functions deploy・報到機 Raspberry Pi（Chromium kiosk＋Python 本地代理）"
+  },
+  "tests": {
+    "positive": [
+      "T-STATIC-01 [自動] 全站內嵌 script 皆通過語法解析",
+      "T-STATIC-02 [自動] 站內相對連結都指到存在的檔案",
+      "T-STATIC-03 [自動] 後台與選務頁皆在 robots.txt 不索引",
+      "T-LIVE-01 [線上] 同時至多一個 checkin/open 場次",
+      "T-JOIN-01 [手動] 入會申請→確認付款→同意入會→編號 YYMMDD+序",
+      "T-PAY-01 [手動] 繳費回報→確認收款→寄繳費證明信",
+      "T-CHK-01 [手動] 可投票會員報到→核發本人票＋受託票",
+      "T-CHK-02 [手動] 報到機斷網報到，復線 10 秒內回放",
+      "T-VOTE-01 [手動] 本人 LINE 開票投票成功，票不含身分",
+      "T-SCAN-01 [手動] 紙本選票 /scan/ 輸入→當選排序正確",
+      "T-RUN-01 [手動] /runoff/ 常務理事三席唱票，結果與票數一致",
+      "T-RPT-01 [手動] 開票紀錄表就地編輯並匯出 Word",
+      "T-LINE-01 [手動] 廣播試發給自己，收到圖文卡片並留紀錄",
+      "T-LINE-02 [手動] 額度面板顯示總額度／已用／剩餘／好友數"
+    ],
+    "negative": [
+      "T-SEC-01 [自動] repo 不含金鑰（PAT／secret key／Resend／service_role）",
+      "T-SEC-02 [自動] 含個資的 seed SQL 與名冊檔不入版控",
+      "T-SEC-03 [自動] SECURITY DEFINER 函式未固定 search_path 即警告",
+      "T-LIVE-02 [線上] 公開金鑰讀不到匿名選票 token",
+      "T-LIVE-03 [線上] 公開金鑰讀不到會員個資（目前不符→SEC-01）",
+      "T-CHK-11 [手動] can_vote=false 的新會員報到不發票",
+      "T-CHK-12 [手動] 委託人本人報到被拒絕，受託人不得轉委託",
+      "T-VOTE-11 [手動] 非本人 LINE 開他人選票 QR → not_owner 拒絕",
+      "T-VOTE-12 [手動] 同一張票重送不重複計票",
+      "T-RUN-11 [手動] 已有選票時重建名單 → already_counted 拒絕",
+      "T-RUN-12 [手動] 平票跨越席次線 → 標示 tiebreak，不自動判定",
+      "T-LINE-11 [手動] 廣播金鑰錯誤 → 403，不發送",
+      "T-LINE-12 [手動] 剩餘額度少於好友數 → 面板紅字警示",
+      "T-MAIL-11 [手動] 收件人不在名冊 → send-email 拒寄"
+    ]
+  }
+}

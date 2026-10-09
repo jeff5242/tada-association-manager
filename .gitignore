@@ -17,3 +17,6 @@ supabase/.temp/
 # 系統
 .DS_Store
 __pycache__/
+
+# 任務清單含會員姓名、繳費資料與未修補的安全項目，repo 公開且直接當網站發佈，只留本機
+/Task.md
