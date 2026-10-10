@@ -25,7 +25,12 @@ const DELAY_MS = 350
 
 const js = readFileSync(COMMON, 'utf8')
 const SB_URL = js.match(/window\.TADA_SB_URL\s*=\s*['"]([^'"]+)/)?.[1]
-const SB_KEY = js.match(/window\.TADA_SB_KEY\s*=\s*['"]([^'"]+)/)?.[1]
+// 名冊不開放公開讀取：本機維運腳本需設環境變數 SUPABASE_SERVICE_ROLE_KEY
+// （Supabase Dashboard → Project Settings → API Keys；只放本機，切勿進 repo）
+const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || js.match(/window\.TADA_SB_KEY\s*=\s*['"]([^'"]+)/)?.[1]
+if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  console.warn('⚠ 未設 SUPABASE_SERVICE_ROLE_KEY，以公開金鑰連線：會員名冊讀不到資料')
+}
 if (!SB_URL || !SB_KEY) throw new Error('assets/liff-common.js 裡找不到 Supabase 設定')
 const sbHeaders = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
 

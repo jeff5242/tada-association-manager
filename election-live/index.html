@@ -90,6 +90,16 @@ let memberTotal = null;   // 會員數（團體會員一家算一人）
 let voterChecked = null;  // 具投票權且已報到領票者（vote_progress 的 checked_in 含無投票權之出席者）
 async function loadVoterTotal(){
   try{
+    // 名冊不開放公開讀取：走只回統計數字的 RPC
+    const t = await fetch(`${window.TADA_SB_URL}/rest/v1/rpc/election_turnout`,
+      { method:'POST', headers: window.tadaSbHeaders(), body: JSON.stringify({ p_election: election.id }) });
+    if(t.ok){
+      const s = await t.json();
+      voterTotal = s.voters; voterChecked = s.checked; memberTotal = s.members;
+      renderTotals();
+      return;
+    }
+    // RPC 尚未建立時的過渡：舊的直接查詢
     const res = await fetch(`${window.TADA_SB_URL}/rest/v1/tada_v_members?election_id=eq.${election.id}&can_vote=eq.true&select=member_no,member_type,is_checked_in`,
       { headers: window.tadaSbHeaders() });
     if(!res.ok) return;

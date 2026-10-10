@@ -8,6 +8,7 @@
 <meta name="description" content="TADA 台灣科技農企業發展協會會費繳納與匯款回報。">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -244,7 +245,8 @@ async function init(){
   document.getElementById('form-view').style.display='block';
 
   if(STAFF_MODE){
-    // 秘書處代填：不綁 LINE，改由清單選擇申請人
+    // 秘書處代填：不綁 LINE，改由清單選擇申請人；申請與名冊只對管理者開放，先登入
+    await TadaAuth.gate({ need:'admin', title:'代填匯款回報' });
     document.querySelector('.title') && (document.querySelector('.title').textContent = '代填匯款回報');
     document.getElementById('staff-field').style.display = '';
     await loadApplicantsForStaff();

@@ -404,6 +404,16 @@ function renderProxy(mine){
   }
 }
 
+async function rosterNameByNo(electionId, no){
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/rpc/roster_name_by_no`, {
+    method:'POST', headers: window.tadaSbHeaders(), body: JSON.stringify({ p_election: electionId, p_no: no }) });
+  if(r.ok) return await r.json();
+  // RPC 尚未建立時的過渡：舊的直接查詢（收權限後會回空陣列，不會出錯）
+  const old = await fetch(`${window.TADA_SB_URL}/rest/v1/tada_v_members?election_id=eq.${electionId}&member_no=eq.${encodeURIComponent(no)}&select=name`, { headers: window.tadaSbHeaders() });
+  const rows = old.ok ? await old.json() : [];
+  return rows.length ? rows[0].name : null;
+}
+
 async function scanDelegate(){
   try{
     if(!(window.liff && liff.scanCodeV2)){ alert('此環境不支援掃碼，請手動輸入會員編號。'); return; }
@@ -412,10 +422,9 @@ async function scanDelegate(){
     const no = raw.replace(/^[MPS]:/i,'').trim();     // M:=電子會員證、P:=預先列印報到單、S:=服務人員產生
     if(!/^\d+$/.test(no)){ alert('這不是有效的會員證 QR。'); return; }
     document.getElementById('px-dno').value = no;
-    // 依編號帶出姓名
-    const r = await fetch(`${window.TADA_SB_URL}/rest/v1/tada_v_members?election_id=eq.${pxElection.id}&member_no=eq.${no}&select=name`, { headers: window.tadaSbHeaders() });
-    const rows = r.ok ? await r.json() : [];
-    if(rows.length){ document.getElementById('px-dname').value = rows[0].name; }
+    // 依編號帶出姓名（名冊不開放公開讀取，走只回姓名的 RPC）
+    const name = await rosterNameByNo(pxElection.id, no);
+    if(name){ document.getElementById('px-dname').value = name; }
   }catch(e){ /* 使用者取消掃碼 */ }
 }
 
