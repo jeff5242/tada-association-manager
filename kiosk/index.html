@@ -17,6 +17,7 @@
   會員 QR：內容為「會員編號」或含編號的網址皆可（系統自動擷取數字）。
 -->
 <script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
@@ -913,7 +914,10 @@ async function refreshStatus(){
 }
 
 renderOaQr();
-loadElection();
+// 本地代理模式：代理已用現場共用帳號登入、只聽 127.0.0.1，畫面不必再登入。
+// 直連 Supabase（代理沒起來）時才要求工作人員登入。
+if(window.TADA_LOCAL_AGENT) loadElection();
+else TadaAuth.gate({ need:'staff', title:'TADA 報到機' }).then(loadElection);
 </script>
 </body>
 </html>

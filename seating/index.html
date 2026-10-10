@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>桌次表｜TADA 第六屆會員大會</title>
 <script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700;900&display=swap">
@@ -27,17 +28,6 @@
 body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.65;
   padding:clamp(18px,4vw,44px) clamp(12px,4vw,34px) 70px;font-variant-numeric:tabular-nums;}
 .wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:30px}
-/* 登入 */
-.gate{max-width:380px;margin:14vh auto;background:var(--surface);border:1px solid var(--line);
-  border-radius:16px;padding:32px 30px;text-align:center}
-.gate h1{font-family:var(--serif);font-size:23px;color:var(--green);margin-bottom:6px}
-.gate p{font-size:13px;color:var(--muted);margin-bottom:20px}
-.gate input{width:100%;background:var(--paper);border:1.5px solid var(--line);border-radius:10px;
-  padding:13px 15px;font:inherit;font-size:16px;color:var(--ink);outline:none;text-align:center}
-.gate input:focus{border-color:var(--gold)}
-.gate button{width:100%;margin-top:12px;background:var(--green);color:#fff;border:none;border-radius:10px;
-  padding:13px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
-.gate .err{color:var(--over);font-size:13px;min-height:18px;margin-top:10px}
 /* 表頭 */
 .mast{display:flex;flex-direction:column;gap:9px;border-bottom:2px solid var(--green);padding-bottom:18px}
 .kick{font-size:12px;letter-spacing:.34em;color:var(--gold);font-weight:700}
@@ -199,15 +189,6 @@ h1.t{font-family:var(--serif);font-weight:900;font-size:clamp(26px,5vw,40px);let
 </head>
 <body>
 
-<!-- 通關 -->
-<div class="gate" id="gate" style="display:none;">
-  <h1>桌次表</h1>
-  <p>TADA 第六屆會員大會・工作人員專用</p>
-  <input id="pw" type="password" placeholder="通關密碼" autocomplete="current-password">
-  <button onclick="tryPw()">進入</button>
-  <div class="err" id="pwerr"></div>
-</div>
-
 <div class="wrap" id="app" style="display:none;">
   <header class="mast">
     <div class="kick">TADA 現場作業</div>
@@ -297,19 +278,11 @@ h1.t{font-family:var(--serif);font-weight:900;font-size:clamp(26px,5vw,40px);let
 </div>
 
 <script>
-/* 通關：僅為避免網址外流被隨意瀏覽，非資安機制（資料本就以 anon key 讀取）。 */
-const PW='tada2026', KEY='tadaSeatingOk';
+/* 工作人員登入（staff 角色）：名冊與出席資料只對已登入者開放。 */
 function boot(){
-  if(localStorage.getItem(KEY)==='1'){ show(); }
-  else { document.getElementById('gate').style.display='block';
-         document.getElementById('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') tryPw(); }); }
-}
-function tryPw(){
-  if(document.getElementById('pw').value.trim()===PW){ localStorage.setItem(KEY,'1'); show(); }
-  else document.getElementById('pwerr').textContent='密碼不正確，請洽秘書處';
+  TadaAuth.gate({ need:'staff', title:'TADA 桌次表' }).then(show);
 }
 function show(){
-  document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='flex';
   load().then(jumpFromQuery); setInterval(load, 60000);
 }

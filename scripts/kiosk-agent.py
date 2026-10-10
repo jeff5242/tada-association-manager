@@ -12,6 +12,11 @@ Supabase REST 表面，讀寫一律先走本地 SQLite，背景執行緒負責�
     後才會下載名冊快照（server 端控制哪些機器持有離線資料）
 
 測試開關：touch /tmp/kiosk-agent-offline 可強制離線模式（模擬斷網）。
+登入：名冊不開放公開讀取，代理以「現場共用帳號」登入取得權杖（staff 角色）。
+  帳密放 ~/.config/tada-kiosk.env（不進 repo），內容：
+    TADA_STAFF_EMAIL=staff@tada-ai.org.tw
+    TADA_STAFF_PASSWORD=...
+  沒設定時退回公開金鑰（只讀得到公開資料，名冊快照會是空的）。
 限制：離線期間無法簽發線上投票 token（uuids 回空陣列）；紙本領票流程不受影響。
 """
 import json
@@ -29,6 +34,8 @@ VERSION = '1.0.0'
 PORT = 8080
 SB_URL = os.environ.get('TADA_SB_URL', 'https://ldjugtfxtxnpvkqvjxew.supabase.co')
 SB_KEY = os.environ.get('TADA_SB_KEY', 'sb_publishable_08XiE2fH7iY_nlr_K4NQ4w_kJZPkjnj')  # anon 公開金鑰（與網頁同）
+ENV_FILE = os.path.expanduser('~/.config/tada-kiosk.env')
+TOKEN_MARGIN = 300                          # 權杖到期前幾秒換新
 SITE = 'https://tada-ai.org.tw'
 DB_PATH = os.path.expanduser('~/kiosk-agent.db')
 OFFLINE_FLAG = '/tmp/kiosk-agent-offline'   # 測試用：存在即強制離線
@@ -37,15 +44,65 @@ SNAPSHOT_INTERVAL = 60                      # 名冊快照最短間隔（秒）
 
 PAGE_ASSETS = {  # 離線供應報到頁需要的靜態資源：本地路徑 → 來源
     '/assets/liff-common.js': SITE + '/assets/liff-common.js',
+    '/assets/tada-auth.js': SITE + '/assets/tada-auth.js',
     '/assets/qrcode.min.js': 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
     '/assets/line/oa-qr.png': SITE + '/assets/line/oa-qr.png',
 }
 
 
+# ── 現場共用帳號登入（Supabase Auth 密碼登入，權杖自動換新）────────────────
+def _load_env_file():
+    try:
+        with open(ENV_FILE, encoding='utf-8') as f:
+            for line in f:
+                key, sep, val = line.strip().partition('=')
+                if sep and not key.startswith('#'):
+                    os.environ.setdefault(key.strip(), val.strip())
+    except FileNotFoundError:
+        pass
+
+
+_load_env_file()
+STAFF_EMAIL = os.environ.get('TADA_STAFF_EMAIL', '').strip().lower()
+STAFF_PASSWORD = os.environ.get('TADA_STAFF_PASSWORD', '')
+_auth = {'access': None, 'refresh': None, 'exp': 0.0}
+_auth_lock = threading.Lock()
+
+
+def _token_request(grant, payload):
+    cmd = ['curl', '-s', '--max-time', '8', '-X', 'POST',
+           f'{SB_URL}/auth/v1/token?grant_type={grant}',
+           '-H', f'apikey: {SB_KEY}', '-H', 'Content-Type: application/json',
+           '-d', json.dumps(payload)]
+    try:
+        data = json.loads(subprocess.run(cmd, capture_output=True, text=True, timeout=12).stdout or '{}')
+    except Exception:
+        return False
+    if not data.get('access_token'):
+        print(f'[auth] {grant} 登入失敗：{data.get("error_description") or data.get("msg") or data}')
+        return False
+    _auth.update(access=data['access_token'], refresh=data.get('refresh_token'),
+                 exp=time.time() + float(data.get('expires_in') or 3600))
+    return True
+
+
+def bearer():
+    """目前要用的權杖：已設共用帳號就用登入權杖（到期前換新），否則公開金鑰。"""
+    if not STAFF_EMAIL or not STAFF_PASSWORD:
+        return SB_KEY
+    with _auth_lock:
+        if _auth['access'] and _auth['exp'] - time.time() > TOKEN_MARGIN:
+            return _auth['access']
+        refreshed = bool(_auth['refresh']) and _token_request('refresh_token', {'refresh_token': _auth['refresh']})
+        if refreshed or _token_request('password', {'email': STAFF_EMAIL, 'password': STAFF_PASSWORD}):
+            return _auth['access']
+        return SB_KEY
+
+
 # ── curl 包裝（本專案鐵律：Supabase 一律 curl，urllib 有 SSL 問題）─────────
 def curl(url, method='GET', body=None, headers=None, timeout=6):
     cmd = ['curl', '-s', '--max-time', str(timeout), '-X', method, url,
-           '-H', f'apikey: {SB_KEY}', '-H', f'Authorization: Bearer {SB_KEY}',
+           '-H', f'apikey: {SB_KEY}', '-H', f'Authorization: Bearer {bearer()}',
            '-H', 'Content-Type: application/json',
            '-w', '\n%{http_code}']
     for h in (headers or []):
@@ -589,7 +646,8 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     init_db()
     threading.Thread(target=sync_loop, daemon=True).start()
-    print(f'kiosk-agent v{VERSION} device={DEVICE_ID} port={PORT}')
+    print(f'kiosk-agent v{VERSION} device={DEVICE_ID} port={PORT} '
+          f'auth={"staff:" + STAFF_EMAIL if STAFF_EMAIL else "anon（未設 ~/.config/tada-kiosk.env）"}')
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()
 
 

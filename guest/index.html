@@ -10,6 +10,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>貴賓報到｜TADA</title>
 <script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{
@@ -247,14 +248,11 @@ header .prog.on .l{color:var(--gold-lt)}
   <div class="add-btns"><button class="add-ok" onclick="saveSettings()">✓ 套用</button></div>
 </div></div>
 
-<!-- 清除全部報到：不可逆，需管理密碼 -->
+<!-- 清除全部報到：不可逆，限管理者帳號 -->
 <div class="overlay" id="resetModal" onclick="closeReset()"><div class="addcard" onclick="event.stopPropagation()" style="max-width:460px">
   <div class="add-h">清除全部報到紀錄</div>
-  <div class="add-sub">以下人員會被改回「未報到」。此操作無法復原，請輸入管理密碼確認。</div>
+  <div class="add-sub">以下人員會被改回「未報到」。此操作無法復原，限管理者帳號執行。</div>
   <div class="reset-list" id="reset-list"></div>
-  <label class="add-lb">管理密碼</label>
-  <input id="reset-pw" class="add-in" type="password" placeholder="請輸入管理密碼" autocomplete="off"
-         onkeydown="if(event.key==='Enter')confirmReset()">
   <div class="add-btns">
     <button class="add-cancel" onclick="closeReset()">取消</button>
     <button class="reset-go" id="reset-go" onclick="confirmReset()">清除全部</button>
@@ -540,32 +538,23 @@ async function submitAddGuest(){
     } else err.textContent='新增失敗：'+(res.error||'未知');
   }catch(e){ err.textContent='新增失敗：'+e.message; }
 }
-/* 賽前清資料：不可逆，先列名單再驗管理密碼（同後台密碼） */
-const RESET_PW_HASH='ed6f1a565c864f401b0aba93e9623ea1f4616fe7ebd3f8774fa37dedef301aca';
-async function sha256(t){
-  const d=new TextEncoder().encode(t);
-  const h=await crypto.subtle.digest('SHA-256',d);
-  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
-}
+/* 賽前清資料：不可逆，先列名單；限管理者帳號 */
+let staffUser=null;   // TadaAuth.gate 回傳的 { email, role }
 function resetAllCheckins(){
   const done=guests.filter(g=>g.checked_in);
   if(!done.length){ alert('目前沒有任何報到紀錄。'); return; }
   document.getElementById('reset-list').innerHTML=done.map(g=>
     `· ${esc(g.name)}<span style="color:var(--muted)"> ${esc(clean(g.org))}</span>`).join('<br>');
-  document.getElementById('reset-pw').value='';
   document.getElementById('reset-err').textContent='';
   document.getElementById('reset-go').disabled=false;
   document.getElementById('reset-go').textContent=`清除全部（${done.length} 筆）`;
   closeSettings();
   document.getElementById('resetModal').classList.add('show');
-  setTimeout(()=>document.getElementById('reset-pw').focus(),80);
 }
 function closeReset(){ document.getElementById('resetModal').classList.remove('show'); }
 async function confirmReset(){
   const err=document.getElementById('reset-err'), btn=document.getElementById('reset-go');
-  const pw=document.getElementById('reset-pw').value.trim();
-  if(!pw){ err.textContent='請輸入管理密碼'; return; }
-  if(await sha256(pw.toLowerCase())!==RESET_PW_HASH){ err.textContent='密碼錯誤'; return; }
+  if(!staffUser || staffUser.role!=='admin'){ err.textContent='清除全部報到需以管理者帳號登入'; return; }
   btn.disabled=true; btn.textContent='清除中…'; err.textContent='';
   const done=guests.filter(g=>g.checked_in);
   let ok=0; const bad=[];
@@ -708,9 +697,12 @@ function toggleFS(){
 }
 
 applySettings();
-load();
-// 每 20 秒同步一次（多台裝置或後台改動時）
-setInterval(()=>{ if(!document.getElementById('welcome').classList.contains('show')) load(); }, 20000);
+TadaAuth.gate({ need:'staff', title:'TADA 貴賓報到' }).then(u=>{
+  staffUser=u;
+  load();
+  // 每 20 秒同步一次（多台裝置或後台改動時）
+  setInterval(()=>{ if(!document.getElementById('welcome').classList.contains('show')) load(); }, 20000);
+});
 </script>
 </body>
 </html>
