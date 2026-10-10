@@ -11,8 +11,10 @@
 //   SUPABASE_ACCESS_TOKEN=sbp_... supabase functions deploy send-email \
 //     --use-api --no-verify-jwt --project-ref ldjugtfxtxnpvkqvjxew
 //
-// 防濫用：本函式為公開端點，故限制「收件人必須是名冊/申請書中已存在的 Email」，
-// 避免被拿來群發任意信箱。內容由後臺（密碼保護）產生。
+// 防濫用：呼叫者須帶管理者登入權杖（tada_staff role=admin）；
+// 另限制「收件人必須是名冊/申請書中已存在的 Email」，避免被拿來群發任意信箱。
+
+import { hasRole } from '../_shared/auth.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -53,6 +55,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
   if (!RESEND_KEY) return json({ ok: false, error: 'not_configured' }, 503);
+  if (!(await hasRole(req, 'admin'))) return json({ ok: false, error: 'unauthorized' }, 403);
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ ok: false, error: 'bad_json' }, 400); }

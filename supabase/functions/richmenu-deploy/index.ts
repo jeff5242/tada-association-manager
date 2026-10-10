@@ -1,5 +1,6 @@
 // TADA Rich Menu 部署 —— 用 LINE_CHANNEL_ACCESS_TOKEN（secret）在伺服器端註冊 Rich Menu
-// 前端只傳「管理密碼 SHA-256」＋選單 JSON＋圖片 base64；LINE token 永不外洩到瀏覽器。
+// 管理模式需「管理者登入權杖」或標頭 x-deploy-key（＝secret ADMIN_DEPLOY_KEY，給 scripts/ 部署腳本用）；
+// LINE token 永不外洩到瀏覽器。
 //
 // 模式一（legacy，欄位 richmenu+image_b64）：建立單一選單 → 設全體預設 → 清除舊選單
 // 模式二（mode:"pair"）：訪客/會員雙選單 —— 建立兩個選單 → 訪客設全體預設 →
@@ -9,14 +10,15 @@
 // 部署：SUPABASE_ACCESS_TOKEN=sbp_... supabase functions deploy richmenu-deploy --use-api --no-verify-jwt --project-ref ldjugtfxtxnpvkqvjxew
 
 import { serve } from "https://deno.land/std@0.203.0/http/server.ts";
+import { hasRole } from "../_shared/auth.ts";
 
 const TOKEN = Deno.env.get("LINE_CHANNEL_ACCESS_TOKEN")!;
-const ADMIN_HASH = "0db45166855d1d262b3bb4399a2c0526c16359f9d3663ca8b96e5bc73c61fde0";
+const DEPLOY_KEY = Deno.env.get("ADMIN_DEPLOY_KEY") ?? "";
 const API = "https://api.line.me/v2/bot";
 const API_DATA = "https://api-data.line.me/v2/bot";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-deploy-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -64,6 +66,17 @@ async function deleteMenus(ids: string[], keep: string[]): Promise<string[]> {
   return deleted;
 }
 
+/** 名冊中已綁 LINE、未隱藏的會員 userId */
+async function boundMemberIds(): Promise<string[]> {
+  const SB = Deno.env.get("SUPABASE_URL")!;
+  const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const r = await fetch(`${SB}/rest/v1/tada_members?hidden=eq.false&line_user_id=not.is.null&select=line_user_id`,
+    { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
+  if (!r.ok) return [];
+  const rows: Array<{ line_user_id?: string }> = await r.json();
+  return [...new Set(rows.map((x) => x.line_user_id).filter((x): x is string => !!x))].sort();
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -76,9 +89,10 @@ serve(async (req) => {
       const uid = String(body.user_id || "");
       if (!/^U[0-9a-f]{32}$/.test(uid)) return json({ error: "bad_user_id" }, 400);
       const SB = Deno.env.get("SUPABASE_URL")!;
-      const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+      // 名冊不對外開放讀取，改用服務金鑰在伺服器端查
+      const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
       const chk = await fetch(`${SB}/rest/v1/tada_members?line_user_id=eq.${uid}&hidden=eq.false&select=member_no&limit=1`,
-        { headers: { apikey: ANON, Authorization: `Bearer ${ANON}` } });
+        { headers: { apikey: SRK, Authorization: `Bearer ${SRK}` } });
       const rows = await chk.json();
       if (!Array.isArray(rows) || !rows.length) return json({ error: "not_member" }, 403);
       const menus = (await (await fetch(`${API}/richmenu/list`, { headers: auth() })).json()).richmenus || [];
@@ -89,8 +103,9 @@ serve(async (req) => {
       return json({ ok: lk.status === 200, status: lk.status, richMenuId: target.richMenuId });
     }
 
-    // 以下模式皆需管理密碼
-    if (body.pw_hash !== ADMIN_HASH) return json({ error: "unauthorized" }, 403);
+    // 以下模式皆需管理者權杖或部署金鑰
+    const keyOk = DEPLOY_KEY !== "" && req.headers.get("x-deploy-key") === DEPLOY_KEY;
+    if (!keyOk && !(await hasRole(req, "admin"))) return json({ error: "unauthorized" }, 403);
 
     // ── 模式三：只補綁會員 ──
     if (body.mode === "link") {
@@ -114,7 +129,9 @@ serve(async (req) => {
       const defRes = await fetch(`${API}/user/all/richmenu/${g.id}`, { method: "POST", headers: { ...auth(), "Content-Length": "0" } });
       if (defRes.status !== 200) return json({ error: "setdefault_failed", detail: await defRes.text() }, 500);
       // 會員逐一綁定會員版
-      const linked = await bulkLink(m.id, member_user_ids || []);
+      // 未指定名單 → 伺服器端以服務金鑰讀名冊（名冊不開放公開讀取）
+      const ids = Array.isArray(member_user_ids) ? member_user_ids : await boundMemberIds();
+      const linked = await bulkLink(m.id, ids);
       const deleted = await deleteMenus(oldIds, [g.id, m.id]);
       return json({ ok: true, guestMenuId: g.id, memberMenuId: m.id, linked, deleted });
     }
