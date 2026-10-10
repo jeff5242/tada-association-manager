@@ -79,18 +79,10 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:1
 .saving.show{opacity:1}
 @media(min-width:600px){.list{max-width:600px;margin:0 auto}.hdr{padding:10px calc(50% - 290px) 8px}}
 </style>
+<script src="/assets/tada-auth.js"></script>
 </head>
 <body>
 
-<div id="gate">
-  <div class="gate-box">
-    <h2>TADA 出席名單管理</h2>
-    <p>第六屆會員大會 2026/9/4</p>
-    <input id="pw" type="password" placeholder="請輸入通關密碼" autocomplete="off">
-    <button onclick="tryLogin()">進入</button>
-    <div class="gate-err" id="gate-err"></div>
-  </div>
-</div>
 
 <div id="app">
   <div class="hdr">
@@ -114,8 +106,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:1
 <script>
 const SB_URL='https://ldjugtfxtxnpvkqvjxew.supabase.co';
 const SB_KEY='sb_publishable_08XiE2fH7iY_nlr_K4NQ4w_kJZPkjnj';
-const SB_H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
-const LOGIN_PW_HASH='ed6f1a565c864f401b0aba93e9623ea1f4616fe7ebd3f8774fa37dedef301aca'; // TADA1688
+const SB_H={'apikey':SB_KEY,get Authorization(){ return 'Bearer '+((window.TadaAuth&&TadaAuth.token())||SB_KEY); },'Content-Type':'application/json'};   // 帶登入者權杖
 
 const INVITE_SOURCES=['協會貴賓','陳總貴賓','長官貴賓','理監事貴賓'];
 /* 貴賓名冊的姓名常內嵌職稱（例「徐前院長源泰」），與出席回報比對前先剝除 */
@@ -151,20 +142,11 @@ let memberPool=new Map();   // 去職稱姓名 -> {member_no,status}，判定「
 let filterState={source:null,meal:null,table:null,pending:null};
 let editingKey=null;   // 'src:id' 正在編輯的那張卡
 
-async function sha256(s){const d=new TextEncoder().encode(s);const h=await crypto.subtle.digest('SHA-256',d);return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 
-async function tryLogin(){
-  const pw=document.getElementById('pw').value.trim().toLowerCase();
-  const h=await sha256(pw);
-  if(h===LOGIN_PW_HASH){
-    document.getElementById('gate').style.display='none';
-    document.getElementById('app').style.display='block';
-    loadAll();
-  } else {
-    document.getElementById('gate-err').textContent='密碼錯誤';
-  }
-}
-document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin()});
+TadaAuth.gate({ need:'staff', title:'TADA 出席統計' }).then(()=>{
+  document.getElementById('app').style.display='block';
+  loadAll();
+});
 
 async function loadAll(){
   try{

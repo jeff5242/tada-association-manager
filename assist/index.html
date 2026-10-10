@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
 <style>
 :root{
   --bg:#101a13; --surface:#18261c; --surface2:#1f3124; --line:#2c4433;
@@ -118,15 +119,6 @@ header .st{margin-left:auto;font-size:11.5px;color:var(--muted);text-align:right
 </head>
 <body>
 
-<div id="gate">
-  <div class="box">
-    <h1>服務台報到協助</h1>
-    <p>TADA 第六屆會員大會 · 2026/9/4<br>請輸入服務人員通關密碼</p>
-    <input id="pw" type="password" inputmode="text" autocomplete="off" placeholder="通關密碼">
-    <button onclick="tryLogin()">進入</button>
-    <div class="err" id="gate-err"></div>
-  </div>
-</div>
 
 <div class="wrap" id="app" style="display:none">
   <header>
@@ -169,10 +161,8 @@ header .st{margin-left:auto;font-size:11.5px;color:var(--muted);text-align:right
 </div>
 
 <script>
-const SB=window.TADA_SB_URL, SBH=window.tadaSbHeaders();
+const SB=window.TADA_SB_URL, SBH=window.TADA_SB_HEADERS;   // 帶登入者權杖（自動換新）
 const ELECTION_ID='66666666-6666-4666-8666-666666666666';
-const LOGIN_PW_HASH='ed6f1a565c864f401b0aba93e9623ea1f4616fe7ebd3f8774fa37dedef301aca'; // TADA1688
-const OK_KEY='tadaAssistOk';
 /* 報到碼前綴：M=LINE 電子會員證、P=會前預印小白單、S=服務人員手機產生。
    報到機依前綴決定要不要補印入座單，並把來源寫進 tada_v_members.checkin_source。 */
 const QR_PREFIX='S:';
@@ -185,23 +175,12 @@ let current=null;
 let pickupColOk=false;   // tada_v_members.pickup 欄位是否已建立（未建立時勾選不落地）
 
 /* ── 登入 ── */
-async function sha256(s){const d=new TextEncoder().encode(s);
-  const h=await crypto.subtle.digest('SHA-256',d);
-  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
-async function tryLogin(){
-  const h=await sha256(document.getElementById('pw').value.trim().toLowerCase());
-  if(h!==LOGIN_PW_HASH){ document.getElementById('gate-err').textContent='密碼錯誤'; return; }
-  try{ sessionStorage.setItem(OK_KEY,'1'); }catch(_){}
-  unlock();
-}
 function unlock(){
-  document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block';
   loadAll();
   setTimeout(()=>document.getElementById('q').focus(),150);
 }
-document.getElementById('pw').addEventListener('keydown',e=>{ if(e.key==='Enter') tryLogin(); });
-try{ if(sessionStorage.getItem(OK_KEY)==='1') unlock(); }catch(_){}
+TadaAuth.gate({ need:'staff', title:'TADA 服務台' }).then(unlock);
 
 /* ── 載入資料：一次抓完，之後查詢都在本機做（會場網路不穩也還能用）── */
 async function loadAll(){

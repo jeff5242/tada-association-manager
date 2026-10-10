@@ -134,17 +134,10 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14
   #sheets.preview .ballot{margin:0 auto 20px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
 }
 </style>
+<script src="/assets/tada-auth.js"></script>
 </head>
 <body>
 
-<div id="gate">
-  <div class="gate-box">
-    <h2>紙本選票產生器</h2>
-    <input id="pw" type="password" placeholder="通關密碼" autocomplete="off">
-    <button onclick="tryLogin()">進入</button>
-    <div class="gate-err" id="gate-err"></div>
-  </div>
-</div>
 
 <div id="app">
 <div class="panel">
@@ -219,8 +212,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:14
 <script>
 const SB_URL='https://ldjugtfxtxnpvkqvjxew.supabase.co';
 const SB_KEY='sb_publishable_08XiE2fH7iY_nlr_K4NQ4w_kJZPkjnj';
-const SB_H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY};
-const LOGIN_PW_HASH='ed6f1a565c864f401b0aba93e9623ea1f4616fe7ebd3f8774fa37dedef301aca'; // TADA1688
+const SB_H={'apikey':SB_KEY,get Authorization(){ return 'Bearer '+((window.TadaAuth&&TadaAuth.token())||SB_KEY); }};   // 帶登入者權杖
 const ELECTION_ID='66666666-6666-4666-8666-666666666666';
 const ORG_NAME='台灣科技農企業發展協會';
 
@@ -240,12 +232,7 @@ let loadedIds=[];    // 本次從系統載入的候選人 id，用來判斷哪�
 let dirty=false;     // 名單是否已被修改但尚未儲存
 
 /* ── 登入 ── */
-async function sha256(s){const d=new TextEncoder().encode(s);const h=await crypto.subtle.digest('SHA-256',d);
-  return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
-async function tryLogin(){
-  const h=await sha256(document.getElementById('pw').value.trim().toLowerCase());
-  if(h!==LOGIN_PW_HASH){document.getElementById('gate-err').textContent='密碼錯誤';return}
-  document.getElementById('gate').style.display='none';
+function unlock(){
   document.getElementById('app').style.display='block';
   document.getElementById('pdate').valueAsDate=new Date();
   document.getElementById('start').addEventListener('input',updateSample);
@@ -255,7 +242,7 @@ async function tryLogin(){
   loadSpecFromDB().then(onKindChange);
   loadVoterCount();
 }
-document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin()});
+TadaAuth.gate({ need:'staff', title:'TADA 紙本選票' }).then(unlock);
 
 /* ══════════ Code 39 條碼 ══════════
    每字元 9 個元素（5 條 4 空），其中 3 個為寬元素；寬:窄 = 3:1。

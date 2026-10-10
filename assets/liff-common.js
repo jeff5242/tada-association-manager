@@ -15,12 +15,26 @@ window.TADA_LIFF_IDS = {
 window.TADA_SB_URL = 'https://ldjugtfxtxnpvkqvjxew.supabase.co';
 window.TADA_SB_KEY = 'sb_publishable_08XiE2fH7iY_nlr_K4NQ4w_kJZPkjnj';
 
+// 頁面有載 /assets/tada-auth.js 且已登入 → 帶登入者權杖（RLS 依角色放行）；
+// 其餘公開頁面（會員端 LIFF）照舊帶公開金鑰。
+window.tadaAuthHeader = function () {
+  var token = window.TadaAuth && window.TadaAuth.token();
+  return 'Bearer ' + (token || window.TADA_SB_KEY);
+};
+
 window.tadaSbHeaders = function () {
   return {
     apikey: window.TADA_SB_KEY,
-    Authorization: 'Bearer ' + window.TADA_SB_KEY,
+    Authorization: window.tadaAuthHeader(),
     'Content-Type': 'application/json',
   };
+};
+
+// 長駐用的標頭物件：每次讀取 Authorization 都取當下權杖（權杖每小時換新，不能存一次就用到底）
+window.TADA_SB_HEADERS = {
+  apikey: window.TADA_SB_KEY,
+  get Authorization() { return window.tadaAuthHeader(); },
+  'Content-Type': 'application/json',
 };
 
 // 功能開關（後台於 tada_config 可即時關閉）。feature = 'vote' | 'live' | 'consent'

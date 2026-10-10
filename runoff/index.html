@@ -6,6 +6,7 @@
 <title>常務理監事互選計票台｜TADA</title>
 <meta name="robots" content="noindex">
 <script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
 :root{
@@ -115,15 +116,6 @@ button{font-family:inherit;cursor:pointer}
 </head>
 <body>
 
-<div id="gate">
-  <div class="gate-box">
-    <h2>常務理監事互選計票台</h2>
-    <p>限選務／監票人員使用</p>
-    <input id="pw" type="password" placeholder="通關密碼" autocomplete="off">
-    <button id="gate-btn">進入</button>
-    <div class="gate-err" id="gate-err"></div>
-  </div>
-</div>
 
 <div id="app">
 <div class="wrap">
@@ -146,7 +138,6 @@ button{font-family:inherit;cursor:pointer}
 <div class="toast" id="toast"></div>
 
 <script>
-const LOGIN_PW_HASH = 'ed6f1a565c864f401b0aba93e9623ea1f4616fe7ebd3f8774fa37dedef301aca';
 
 // 三輪的靜態說明（章程依據與流程順序）。seats/pick 由 runoff_state 從資料庫帶回。
 const ROUNDS = [
@@ -167,11 +158,6 @@ let elections = [], election = null, pos = 'executive';
 let state = null, picked = new Set(), ballotLog = [], showLog = false;
 
 /* ── 基礎工具 ───────────────────────────────────────────────────────── */
-async function sha256(s){
-  const d = new TextEncoder().encode(s);
-  const h = await crypto.subtle.digest('SHA-256', d);
-  return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
-}
 async function rpc(fn, body){
   const r = await fetch(`${window.TADA_SB_URL}/rest/v1/rpc/${fn}`,
     { method:'POST', headers:window.tadaSbHeaders(), body:JSON.stringify(body||{}) });
@@ -507,17 +493,13 @@ document.addEventListener('keydown', e=>{
 });
 
 /* ── 登入 ──────────────────────────────────────────────────────────── */
-async function login(){
-  const h = await sha256(document.getElementById('pw').value.trim().toLowerCase());
-  if(h !== LOGIN_PW_HASH){ document.getElementById('gate-err').textContent = '密碼錯誤'; return; }
-  document.getElementById('gate').style.display = 'none';
+function unlock(){
   document.getElementById('app').style.display = 'block';
   boot().catch(e=>{
     document.getElementById('body').innerHTML = `<div class="card"><div class="notice">載入失敗：${esc(e.message)}</div></div>`;
   });
 }
-document.getElementById('gate-btn').onclick = login;
-document.getElementById('pw').addEventListener('keydown', e=>{ if(e.key === 'Enter') login(); });
+TadaAuth.gate({ need:'staff', title:'常務理監事互選計票台' }).then(unlock);
 </script>
 </body>
 </html>

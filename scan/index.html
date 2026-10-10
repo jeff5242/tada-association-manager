@@ -64,17 +64,10 @@ video{width:100%;max-width:420px;border-radius:10px;background:#000;display:bloc
 .cam{display:none;margin-top:11px}
 .cam.on{display:block}
 </style>
+<script src="/assets/tada-auth.js"></script>
 </head>
 <body>
 
-<div id="gate">
-  <div class="gate-box">
-    <h2>選票掃描判讀</h2>
-    <input id="pw" type="password" placeholder="通關密碼" autocomplete="off">
-    <button onclick="tryLogin()">進入</button>
-    <div class="gate-err" id="gate-err"></div>
-  </div>
-</div>
 
 <div id="app">
 <div class="wrap">
@@ -178,24 +171,18 @@ video{width:100%;max-width:420px;border-radius:10px;background:#000;display:bloc
 <script>
 const SB_URL='https://ldjugtfxtxnpvkqvjxew.supabase.co';
 const SB_KEY='sb_publishable_08XiE2fH7iY_nlr_K4NQ4w_kJZPkjnj';
-const SB_H={'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'};
-const LOGIN_PW_HASH='ed6f1a565c864f401b0aba93e9623ea1f4616fe7ebd3f8774fa37dedef301aca';
+const SB_H={'apikey':SB_KEY,get Authorization(){ return 'Bearer '+((window.TadaAuth&&TadaAuth.token())||SB_KEY); },'Content-Type':'application/json'};   // 帶登入者權杖
 const ELECTION_ID='66666666-6666-4666-8666-666666666666';
 const BUCKET='tada-uploads';
 
 let queue=[];       // {file, name, status, result}
 let running=false;
 
-async function sha256(s){const d=new TextEncoder().encode(s);const h=await crypto.subtle.digest('SHA-256',d);
-  return[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
-async function tryLogin(){
-  const h=await sha256(document.getElementById('pw').value.trim().toLowerCase());
-  if(h!==LOGIN_PW_HASH){document.getElementById('gate-err').textContent='密碼錯誤';return}
-  document.getElementById('gate').style.display='none';
+function unlock(){
   document.getElementById('app').style.display='block';
   loadKindLimit();
 }
-document.getElementById('pw').addEventListener('keydown',e=>{if(e.key==='Enter')tryLogin()});
+TadaAuth.gate({ need:'staff', title:'TADA 選票掃描開票' }).then(unlock);
 
 /* 圈選上限的權威值在 tada_v_election.*_pick，載入後覆寫；
    取不到時用保底值（第六屆連記法：上限＝應選席次）。 */
