@@ -4,7 +4,8 @@
 //   TadaAuth.gate({ need: 'admin' }).then(({ email, role }) => { ...開始載資料... })
 //   fetch(url, { headers: TadaAuth.headers() })      // 帶登入者權杖，RLS 依角色放行
 //
-// 登入方式：Google（個人帳號）或 Email＋密碼（現場共用帳號，報到機也用這組）。
+// 登入方式：Email 登入連結（寄到信箱，免密碼）、Google（個人帳號），
+// 或 Email＋密碼（現場共用帳號，報到機也用這組）。
 // 角色由資料庫 tada_staff 決定（tada_my_role RPC），前端只負責顯示，真正把關在 RLS。
 // 工作階段存 localStorage，同網域各頁共用；權杖到期前 5 分鐘自動換新。
 (function () {
@@ -117,6 +118,24 @@
     location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
   }
 
+  /**
+   * 寄一次性登入連結到信箱（Supabase magic link）。點信裡的連結會帶權杖回到本頁，
+   * 由 consumeRedirect() 收下。是否有權限仍由 tada_staff 決定，所以允許自動建帳號。
+   */
+  async function sendLoginLink(email) {
+    var back = location.origin + location.pathname + location.search;
+    var r = await fetch(SB_URL + '/auth/v1/otp?redirect_to=' + encodeURIComponent(back), {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: String(email).trim().toLowerCase(), create_user: true }),
+    });
+    if (r.ok) return;
+    var data = await r.json().catch(function () { return {}; });
+    var msg = data.msg || data.error_description || data.message || ('HTTP ' + r.status);
+    if (r.status === 429 || /rate limit|security purposes/i.test(msg)) throw new Error('寄送太頻繁，請等 1 分鐘後再試');
+    throw new Error(msg);
+  }
+
   async function signInWithPassword(email, password) {
     save(await tokenRequest('password', { email: String(email).trim().toLowerCase(), password: password }));
     return session;
@@ -190,12 +209,26 @@
             err.textContent = /invalid/i.test(x.message) ? 'Email 或密碼不正確' : '登入失敗：' + x.message;
           });
       } } }, [email, pw, el('button', { class: 'pri', type: 'submit', text: '登入' })]);
+      var linkEmail = el('input', { type: 'email', autocomplete: 'email', placeholder: '你的 Email（Gmail 也可以）', required: '' });
+      var linkBtn = el('button', { class: 'pri', type: 'submit', text: '寄登入連結到我的信箱' });
+      var linkForm = el('form', { on: { submit: function (e) {
+        e.preventDefault();
+        linkBtn.disabled = true;
+        err.textContent = '寄送中…';
+        sendLoginLink(linkEmail.value)
+          .then(function () {
+            err.textContent = '已寄出。請到 ' + linkEmail.value.trim() + ' 收信，點信裡的「登入」連結。沒看到時，請查垃圾郵件匣。';
+          })
+          .catch(function (x) { err.textContent = '寄送失敗：' + x.message; })
+          .finally(function () { linkBtn.disabled = false; });
+      } } }, [linkEmail, linkBtn]);
       box = el('div', { class: 'box' }, [
         el('h1', { text: opts.title }),
-        el('p', { text: '請用已開通的帳號登入。' }),
+        el('p', { text: '請用已開通的帳號登入。輸入 Email，系統會寄一封登入連結給你，不必設密碼。' }),
+        linkForm,
+        err,
         el('button', { class: 'g', type: 'button', text: '使用 Google 帳號登入', on: { click: signInWithGoogle } }),
         el('details', {}, [el('summary', { text: '現場共用帳號（Email＋密碼）' }), form]),
-        err,
       ]);
     }
     document.body.appendChild(el('div', { id: 'tada-auth' }, [box]));
@@ -210,7 +243,7 @@
     var title = (opts && opts.title) || 'TADA 會務系統';
     var redirectError = consumeRedirect();
     if (!session) session = load();
-    if (redirectError) { showWall({ title: title, need: need, error: 'Google 登入失敗：' + redirectError.error }); return new Promise(function () {}); }
+    if (redirectError) { showWall({ title: title, need: need, error: '登入失敗：' + redirectError.error + '（登入連結只能用一次，且 1 小時內有效）' }); return new Promise(function () {}); }
     if (!(await ensureFresh())) { showWall({ title: title, need: need }); return new Promise(function () {}); }
 
     var role;
