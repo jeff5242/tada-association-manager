@@ -136,6 +136,23 @@
     throw new Error(msg);
   }
 
+  /** 信裡若是數字驗證碼（範本用 {{ .Token }}），在登入畫面輸入後換成工作階段。 */
+  async function verifyLoginCode(email, code) {
+    save(await verifyRequest({ type: 'email', email: String(email).trim().toLowerCase(), token: String(code).replace(/\s+/g, '') }));
+    return session;
+  }
+
+  async function verifyRequest(body) {
+    var r = await fetch(SB_URL + '/auth/v1/verify', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    var data = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(data.msg || data.error_description || data.message || ('HTTP ' + r.status));
+    return fromTokenResponse(data);
+  }
+
   async function signInWithPassword(email, password) {
     save(await tokenRequest('password', { email: String(email).trim().toLowerCase(), password: password }));
     return session;
@@ -168,6 +185,7 @@
     '#tada-auth input{font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;border:1px solid #2f4a35;background:#0d1a0f;color:#e8efe6;width:100%;box-sizing:border-box}',
     '#tada-auth details summary{cursor:pointer;font-size:14px;color:#b8c7b5}',
     '#tada-auth form{display:grid;gap:10px;margin-top:10px}',
+    '#tada-auth [hidden]{display:none!important}',
     '#tada-auth .err{color:#f0a07a;font-size:14px;min-height:1em}',
   ].join('');
 
@@ -217,15 +235,29 @@
         err.textContent = '寄送中…';
         sendLoginLink(linkEmail.value)
           .then(function () {
-            err.textContent = '已寄出。請到 ' + linkEmail.value.trim() + ' 收信，點信裡的「登入」連結。沒看到時，請查垃圾郵件匣。';
+            err.textContent = '已寄出。請到 ' + linkEmail.value.trim() + ' 收信：信裡是連結就直接點；是數字驗證碼就輸入下方欄位。沒看到時，請查垃圾郵件匣。';
+            codeForm.hidden = false;
+            codeInput.focus();
           })
           .catch(function (x) { err.textContent = '寄送失敗：' + x.message; })
           .finally(function () { linkBtn.disabled = false; });
       } } }, [linkEmail, linkBtn]);
+      var codeInput = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '信裡的驗證碼', maxlength: '10', required: '' });
+      var codeForm = el('form', { on: { submit: function (e) {
+        e.preventDefault();
+        err.textContent = '驗證中…';
+        verifyLoginCode(linkEmail.value, codeInput.value)
+          .then(function () { location.reload(); })
+          .catch(function (x) {
+            err.textContent = /expired|invalid/i.test(x.message) ? '驗證碼錯誤或已過期，請重新寄送' : '驗證失敗：' + x.message;
+          });
+      } } }, [codeInput, el('button', { class: 'pri', type: 'submit', text: '用驗證碼登入' })]);
+      codeForm.hidden = true;
       box = el('div', { class: 'box' }, [
         el('h1', { text: opts.title }),
         el('p', { text: '請用已開通的帳號登入。輸入 Email，系統會寄一封登入連結給你，不必設密碼。' }),
         linkForm,
+        codeForm,
         err,
         el('button', { class: 'g', type: 'button', text: '使用 Google 帳號登入', on: { click: signInWithGoogle } }),
         el('details', {}, [el('summary', { text: '現場共用帳號（Email＋密碼）' }), form]),
