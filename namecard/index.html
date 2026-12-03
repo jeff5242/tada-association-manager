@@ -63,10 +63,29 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 .front .name b{font-size:15.5pt;font-weight:700;letter-spacing:.18em;color:var(--forest);line-height:1}
 .front .name span{font-size:7.5pt;font-weight:500;color:var(--gold);letter-spacing:.08em}
 .front .en{margin-top:1.4mm;font-size:6.4pt;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;min-height:1em}
-.front .contacts{position:absolute;left:0;bottom:0;width:58mm;display:grid;grid-template-columns:auto 1fr;column-gap:2.2mm;row-gap:.9mm;font-size:6.3pt;line-height:1.25;padding-top:2.2mm;border-top:.25mm solid var(--rule)}
+.front .contacts{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:auto auto auto 1fr;column-gap:2.2mm;row-gap:1mm;font-size:6.3pt;line-height:1.25;padding-top:2.2mm;border-top:.25mm solid var(--rule)}
+.front .contacts dd:nth-of-type(odd){margin-right:2.6mm}
+.front .contacts .full{grid-column:2 / -1}
 .front .contacts dt{color:var(--gold);font-weight:700;letter-spacing:.1em}
 .front .contacts dd{color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .front .contacts .addr{letter-spacing:0}
+/* 經典白底（沿用舊版名片版面） */
+.classic{background:#fff;color:#4b4b4b}
+.classic .logo{position:absolute;left:0;top:-.5mm;width:48mm;height:auto}
+.classic .who{position:absolute;left:12mm;top:11.6mm;display:grid;grid-template-columns:auto auto;column-gap:7mm;align-items:end}
+.classic .title{grid-column:1 / -1;font-size:7.5pt;font-weight:700;letter-spacing:.3em;margin-bottom:.6mm}
+.classic .name{font-size:15.5pt;font-weight:700;letter-spacing:.22em;line-height:1;color:#3f3f3f}
+.classic .mobile{font-size:12pt;font-weight:500;letter-spacing:.04em;line-height:1;font-variant-numeric:tabular-nums}
+.classic .en{grid-column:1 / -1;margin-top:.8mm;font-size:5.6pt;letter-spacing:.14em;text-transform:uppercase;color:#7a7a7a}
+.classic .rule{position:absolute;left:0;right:0;top:27.6mm;border-top:.3mm dashed #8a8a8a}
+.classic .info{position:absolute;left:0;right:0;top:29.4mm;display:grid;grid-template-columns:1.05fr 1fr;column-gap:3mm;font-size:6.1pt;line-height:1.5;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.classic .info .addr{display:grid;grid-template-columns:auto 1fr}
+.classic .pill{margin-top:1mm;display:flex;align-items:center;gap:1.6mm;border:.45mm solid #3d68ad;border-radius:5mm;padding:0 2.2mm 0 0;height:5.6mm;font-size:6.2pt;font-weight:700;color:#3d3d3d;letter-spacing:.04em;white-space:nowrap}
+.classic .pill i{display:grid;place-items:center;width:6.4mm;height:6.4mm;margin-left:-.6mm;border-radius:50%;background:#3d68ad;color:#fff;font-style:normal;font-weight:700;font-size:9pt;font-family:Arial,sans-serif}
+.style-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--panel-muted)}
+.style-pick label{display:flex;align-items:center;gap:6px;border:1px solid var(--panel-line);border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--panel-ink);background:var(--panel)}
+.style-pick input{accent-color:#c4922a}
+.style-pick label:has(input:checked){border-color:#c4922a;box-shadow:0 0 0 1px #c4922a inset}
 .back{background:var(--forest);color:var(--paper)}
 .back .comb{position:absolute;inset:0;width:100%;height:100%}
 .back .mascot{position:absolute;left:5.5mm;top:7mm;width:36mm;height:41.5mm;object-fit:contain;filter:drop-shadow(0 .8mm 1.6mm rgba(0,0,0,.35))}
@@ -81,7 +100,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
 @page{size:96mm 60mm;margin:0}
 @media print{
   body{background:none}
-  .head,.editor,.actions,.status,.note,.face-wrap .cap{display:none}
+  .head,.editor,.style-pick,.actions,.status,.note,.face-wrap .cap{display:none}
   .screen,.faces,.face-wrap{display:block;max-width:none;padding:0}
   .stage{width:96mm;height:60mm;aspect-ratio:auto;filter:none;break-after:page}
   .stage::after{display:none}
@@ -106,6 +125,12 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
     <label>手機<input id="f-mobile" maxlength="20" inputmode="tel" autocomplete="off"></label>
   </form>
 
+  <div class="style-pick" role="radiogroup" aria-label="名片樣式">
+    <span>正面樣式</span>
+    <label><input type="radio" name="style" value="gold" checked>金綠蜂巢</label>
+    <label><input type="radio" name="style" value="classic">經典白底</label>
+  </div>
+
   <div class="actions">
     <button type="button" class="primary" id="btn-front">下載電子名片（正面 PNG）</button>
     <button type="button" id="btn-back">下載背面 PNG</button>
@@ -114,8 +139,8 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
   <div class="status" id="status" role="status"></div>
 
   <section class="faces">
-    <div class="face-wrap">
-      <div class="cap">正面</div>
+    <div class="face-wrap" id="wrap-gold">
+      <div class="cap">正面（金綠蜂巢）</div>
       <div class="stage">
         <article class="card front" id="card-front" aria-label="名片正面">
           <svg class="comb" id="comb-front" viewBox="0 0 120 120" aria-hidden="true"></svg>
@@ -126,13 +151,42 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
               <div class="en" data-bind="en"></div>
             </div>
             <dl class="contacts">
-              <dt>手機</dt><dd data-bind="mobile"></dd>
-              <dt>專線</dt><dd>0988-558246</dd>
-              <dt>信箱</dt><dd>service@tada-ai.org.tw</dd>
-              <dt>網站</dt><dd>tada-ai.org.tw</dd>
-              <dt>LINE</dt><dd>@tada-ai</dd>
-              <dt>地址</dt><dd class="addr">407 臺中市西屯區臺灣大道二段 855 號 9 樓之 3</dd>
+              <dt>手機</dt><dd data-bind="mobile"></dd><dt>專線</dt><dd>0988-558246</dd>
+              <dt>信箱</dt><dd>service@tada-ai.org.tw</dd><dt>統編</dt><dd>26389408</dd>
+              <dt>網站</dt><dd>tada-ai.org.tw</dd><dt>LINE</dt><dd>@tada-ai</dd>
+              <dt>地址</dt><dd class="addr full">407 臺中市西屯區臺灣大道二段 855 號 9 樓之 3</dd>
             </dl>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="face-wrap" id="wrap-classic" hidden>
+      <div class="cap">正面（經典白底）</div>
+      <div class="stage">
+        <article class="card classic" id="card-classic" aria-label="名片正面（經典白底）">
+          <div class="safe">
+            <img class="logo" src="/assets/namecard/logo.png" alt="台灣科技農企業發展協會 TADA">
+            <div class="who">
+              <div class="title" data-bind="title"></div>
+              <div class="name" data-bind="name"></div>
+              <div class="mobile" data-bind="mobile"></div>
+              <div class="en" data-bind="en"></div>
+            </div>
+            <div class="rule"></div>
+            <div class="info">
+              <div>
+                <div>統編：26389408</div>
+                <div>信箱：service@tada-ai.org.tw</div>
+                <div>專線：0988-558246</div>
+                <div>網站：tada-ai.org.tw</div>
+                <div>LINE：@tada-ai</div>
+              </div>
+              <div>
+                <div class="addr"><span>會址：</span><span>407 臺中市西屯區臺灣大道<br>二段 855 號 9 樓之 3</span></div>
+                <div class="pill"><i>f</i>台灣科技農企業發展協會</div>
+              </div>
+            </div>
           </div>
         </article>
       </div>
@@ -166,6 +220,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
   var FIELDS = ['name', 'title', 'en', 'mobile'];
   var DEFAULTS = { name: '王小明', title: '理事', en: 'Wang Hsiao-Ming', mobile: '0912-345-678' };
   var STORE_KEY = 'tada_namecard_fields';
+  var STYLE_KEY = 'tada_namecard_style';
   var MM_PX = 96 / 25.4;               // CSS px per mm
   var BLEED_MM = 3;
   var EXPORT_WIDTH_PX = 1800;           // 電子名片輸出寬度（90mm ≈ 508 dpi）
@@ -233,6 +288,25 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
   });
   render();
 
+  // ---------- 正面樣式 ----------
+  function currentStyle() {
+    var r = document.querySelector('input[name="style"]:checked');
+    return r ? r.value : 'gold';
+  }
+  function applyStyle() {
+    var st = currentStyle();
+    document.getElementById('wrap-gold').hidden = st !== 'gold';
+    document.getElementById('wrap-classic').hidden = st !== 'classic';
+    try { localStorage.setItem(STYLE_KEY, st); } catch (e) { /* 存不了不影響 */ }
+  }
+  var savedStyle = null;
+  try { savedStyle = localStorage.getItem(STYLE_KEY); } catch (e) { /* 私密視窗 */ }
+  var savedRadio = savedStyle && document.querySelector('input[name="style"][value="' + savedStyle + '"]');
+  if (savedRadio) savedRadio.checked = true;
+  document.querySelectorAll('input[name="style"]').forEach(function (r) { r.addEventListener('change', applyStyle); });
+  applyStyle();
+  function frontCardId() { return currentStyle() === 'classic' ? 'card-classic' : 'card-front'; }
+
   // ---------- 匯出 PNG ----------
   var statusEl = document.getElementById('status');
   function setStatus(msg) { statusEl.textContent = msg; }
@@ -284,9 +358,10 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
     var v = currentValues();
     return 'TADA名片_' + (v.name || '未命名').replace(/[\\/:*?"<>|\s]/g, '');
   }
-  function bindExport(btnId, cardId, suffix) {
+  function bindExport(btnId, cardIdOf, suffix) {
     var btn = document.getElementById(btnId);
     btn.addEventListener('click', async function () {
+      var cardId = cardIdOf();
       if (typeof htmlToImage === 'undefined') { setStatus('圖檔元件沒有載入，請重新整理頁面後再試。'); return; }
       btn.disabled = true;
       setStatus('正在產生圖檔…');
@@ -300,8 +375,8 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-o
       }
     });
   }
-  bindExport('btn-front', 'card-front', '_正面');
-  bindExport('btn-back', 'card-back', '_背面');
+  bindExport('btn-front', frontCardId, '_正面');
+  bindExport('btn-back', function () { return 'card-back'; }, '_背面');
   document.getElementById('btn-print').addEventListener('click', function () { window.print(); });
 
   TadaAuth.gate({ need: 'staff', title: 'TADA 名片產生器' }).then(function () {
