@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>補發收據申請｜TADA 台灣科技農企業發展協會</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="TADA 台灣科技農企業發展協會：會費收據遺失、抬頭更正、加註統一編號或需要電子檔時，線上申請補發。">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="../../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#4f7d55;--cream:#f8f4ea;--line:#e5ddc8;--err:#b3261e}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh;padding:0 0 40px}
+::selection{background:var(--gold-light);color:var(--green-deep)}
+.top-bar{height:4px;background:linear-gradient(90deg,var(--green-mid),var(--gold),var(--gold-light),var(--gold),var(--green-mid))}
+.wrap{max-width:520px;margin:0 auto;padding:24px 20px}
+.head{text-align:center;margin-bottom:18px}
+.title{font-family:'Noto Serif TC',serif;font-size:23px;font-weight:900;color:var(--green-deep)}
+.lead{font-size:13.5px;color:var(--green-light);margin-top:8px;line-height:1.8}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(30,51,32,.05)}
+.card h2{font-size:14px;font-weight:700;color:var(--green-deep);margin-bottom:14px;letter-spacing:.04em}
+.field{margin-bottom:16px}
+.field:last-child{margin-bottom:0}
+.label{font-size:13px;font-weight:700;color:var(--green-deep);margin-bottom:8px;display:block}
+.label i{font-style:normal;color:var(--err);margin-left:2px}
+.label small{font-weight:400;color:var(--green-light);margin-left:6px}
+select,input[type=text],input[type=tel],input[type=email],input[type=number],textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff;caret-color:var(--gold)}
+select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:1px;border-color:var(--gold)}
+textarea{resize:vertical;min-height:64px}
+.choices{display:grid;gap:8px}
+.choice{display:flex;align-items:flex-start;gap:10px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer;font-size:14.5px;line-height:1.5}
+.choice:has(input:checked){border-color:var(--gold);background:#fdf8ec}
+.choice input{margin-top:3px;accent-color:var(--green-mid)}
+.choice small{display:block;color:var(--green-light);font-size:12px}
+.hint{font-size:12px;color:var(--green-light);margin-top:6px;line-height:1.7}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.submit{width:100%;padding:15px;font-size:16px;font-weight:700;font-family:inherit;background:var(--green-deep);color:var(--gold-light);border:none;border-radius:8px;cursor:pointer;letter-spacing:.1em}
+.submit:hover{background:var(--green-mid)}
+.submit:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.submit:disabled{opacity:.55;cursor:progress}
+.err{background:rgba(179,38,30,.07);border:1px solid rgba(179,38,30,.3);color:var(--err);font-size:13.5px;padding:12px;border-radius:8px;margin-bottom:14px}
+.bound{background:#eef6ee;border:1px solid #cfe6cf;border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:13px;color:var(--green-mid)}
+.state{text-align:center;padding:56px 20px}
+.state .msg{font-family:'Noto Serif TC',serif;font-size:20px;color:var(--green-deep);font-weight:900;line-height:1.6}
+.state .sub2{font-size:13.5px;color:var(--green-light);margin-top:12px;line-height:1.9}
+.loading{text-align:center;padding:80px 20px;color:var(--green-light);font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="top-bar"></div>
+<div class="wrap">
+  <div id="loading" class="loading">載入中…</div>
+
+  <form id="form-view" hidden novalidate>
+    <div class="head">
+      <div class="title">補發收據申請</div>
+      <p class="lead">收據遺失、抬頭要更正、需要加註統一編號，或需要電子檔，都可以在這裡申請。秘書處核對繳費紀錄後補發。</p>
+    </div>
+
+    <div id="err-box" role="alert"></div>
+    <div id="bound-info" class="bound" hidden></div>
+
+    <section class="card">
+      <h2>申請人</h2>
+      <div class="field">
+        <label class="label" for="applicant-name">會員名稱<i>*</i><small>個人姓名或公司名稱</small></label>
+        <input type="text" id="applicant-name" maxlength="60" autocomplete="name">
+      </div>
+      <div class="field">
+        <label class="label" for="mobile">手機<i>*</i></label>
+        <input type="tel" id="mobile" maxlength="16" inputmode="tel" autocomplete="tel" placeholder="0912345678">
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>要補發的收據</h2>
+      <div class="field">
+        <label class="label" for="fee-type">費用項目<i>*</i></label>
+        <select id="fee-type">
+          <option value="annual">常年會費</option>
+          <option value="join_annual">入會費＋常年會費</option>
+          <option value="join">入會費</option>
+          <option value="donation">捐款</option>
+          <option value="other">其他</option>
+        </select>
+      </div>
+      <div class="two">
+        <div class="field">
+          <label class="label" for="paid-period">繳費日期或年度</label>
+          <input type="text" id="paid-period" maxlength="40" placeholder="例：2026-08 或 115 年">
+        </div>
+        <div class="field">
+          <label class="label" for="amount">金額</label>
+          <input type="number" id="amount" min="1" max="1000000" step="1" inputmode="numeric" placeholder="例：6000">
+        </div>
+      </div>
+      <div class="field">
+        <span class="label">補發原因<i>*</i></span>
+        <div class="choices" id="reason">
+          <label class="choice"><input type="radio" name="reason" value="lost" checked><span>收據遺失</span></label>
+          <label class="choice"><input type="radio" name="reason" value="title_fix"><span>抬頭寫錯，要更正</span></label>
+          <label class="choice"><input type="radio" name="reason" value="tax_id"><span>需要加註統一編號<small>公司報帳用</small></span></label>
+          <label class="choice"><input type="radio" name="reason" value="e_copy"><span>需要電子檔</span></label>
+          <label class="choice"><input type="radio" name="reason" value="other"><span>其他（請寫在備註）</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <label class="label" for="receipt-title">收據抬頭<small>不填就用會員名稱</small></label>
+        <input type="text" id="receipt-title" maxlength="80" placeholder="例：米屋智農股份有限公司">
+      </div>
+      <div class="field">
+        <label class="label" for="tax-id">統一編號<small>8 碼數字，個人免填</small></label>
+        <input type="text" id="tax-id" maxlength="8" inputmode="numeric" pattern="[0-9]{8}">
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>寄送方式</h2>
+      <div class="field">
+        <div class="choices">
+          <label class="choice"><input type="radio" name="delivery" value="email" checked><span>Email 寄送電子檔</span></label>
+          <label class="choice"><input type="radio" name="delivery" value="post"><span>郵寄紙本</span></label>
+        </div>
+      </div>
+      <div class="field" id="email-field">
+        <label class="label" for="email">Email<i>*</i></label>
+        <input type="email" id="email" maxlength="120" autocomplete="email" placeholder="name@example.com">
+      </div>
+      <div class="field" id="address-field" hidden>
+        <label class="label" for="address">郵寄地址<i>*</i></label>
+        <input type="text" id="address" maxlength="160" autocomplete="street-address" placeholder="含郵遞區號">
+      </div>
+      <div class="field">
+        <label class="label" for="note">備註</label>
+        <textarea id="note" maxlength="500" placeholder="其他要讓秘書處知道的事"></textarea>
+      </div>
+    </section>
+
+    <button type="submit" class="submit" id="submit-btn">送出申請</button>
+    <p class="hint" style="text-align:center;margin-top:12px;">送出後秘書處會核對繳費紀錄，一般在 3 個工作天內補發。</p>
+  </form>
+
+  <div id="done-view" class="state" hidden>
+    <div class="msg">已收到您的補發申請</div>
+    <div class="sub2">秘書處核對繳費紀錄後，會依您選擇的方式補發收據。<br>如需更正申請內容，請在 LINE 官方帳號留言。</div>
+    <div id="done-extra"></div>
+  </div>
+</div>
+
+<script>
+var FEE_LABEL = { annual:'常年會費', join_annual:'入會費＋常年會費', join:'入會費', donation:'捐款', other:'其他' };
+var REASON_LABEL = { lost:'收據遺失', title_fix:'抬頭更正', tax_id:'加註統一編號', e_copy:'需要電子檔', other:'其他' };
+var profile = null;
+
+function $(id){ return document.getElementById(id); }
+function radioValue(name){ var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+
+function showErr(msg){
+  $('err-box').innerHTML = '';
+  if(!msg) return;
+  var d = document.createElement('div'); d.className = 'err'; d.textContent = msg;
+  $('err-box').appendChild(d);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// 09xxxxxxxx。容許輸入 +886／空白／連字號，回傳統一格式；不合格式回空字串。
+function normalizeMobile(raw){
+  var d = String(raw || '').replace(/\D/g, '');
+  if(/^8869\d{8}$/.test(d)) d = '0' + d.slice(3);
+  return /^09\d{8}$/.test(d) ? d : '';
+}
+
+// 統一編號檢查碼（2023 起以 5 整除；第 7 碼為 7 時另一解）
+function validTaxId(id){
+  if(!/^\d{8}$/.test(id)) return false;
+  var w = [1,2,1,2,1,2,4,1], sum = 0;
+  for(var i = 0; i < 8; i++){ var p = Number(id[i]) * w[i]; sum += Math.floor(p / 10) + (p % 10); }
+  return sum % 5 === 0 || (id[6] === '7' && (sum + 1) % 5 === 0);
+}
+
+function syncDelivery(){
+  var post = radioValue('delivery') === 'post';
+  $('email-field').hidden = post;
+  $('address-field').hidden = !post;
+}
+
+async function rosterBound(uid){
+  try{
+    var r = await fetch(window.TADA_SB_URL + '/rest/v1/rpc/roster_bound', { method:'POST', headers: window.tadaSbHeaders(), body: JSON.stringify({ p_user_id: uid }) });
+    return r.ok ? await r.json() : null;
+  }catch(e){ return null; }
+}
+
+// LINE 聊天室裡開啟時，以本人身分留一則摘要，秘書處才能在官方帳號後台找到並回覆
+function chatCapable(){
+  try{
+    if(!window.liff || !liff.isInClient()) return false;
+    var t = ((liff.getContext && liff.getContext()) || {}).type;
+    return ['utou','room','group','square_chat'].indexOf(t) >= 0;
+  }catch(e){ return false; }
+}
+async function sayInChat(text){
+  if(!chatCapable()) return false;
+  try{
+    if(liff.isApiAvailable && !liff.isApiAvailable('sendMessages')) return false;
+    await liff.sendMessages([{ type:'text', text: text }]);
+    return true;
+  }catch(e){ return false; }
+}
+
+function readForm(){
+  var name = $('applicant-name').value.trim();
+  var mobile = normalizeMobile($('mobile').value);
+  var delivery = radioValue('delivery');
+  var email = $('email').value.trim().toLowerCase();
+  var address = $('address').value.trim();
+  var taxId = $('tax-id').value.trim();
+  var reason = radioValue('reason');
+  var amountRaw = $('amount').value.trim();
+  var amount = amountRaw ? Math.round(Number(amountRaw)) : null;
+
+  if(!name) return { error: '請輸入會員名稱' };
+  if(!mobile) return { error: '請輸入正確的手機號碼（例如 0912345678）' };
+  if(amountRaw && !(amount >= 1 && amount <= 1000000)) return { error: '金額請填 1 到 1,000,000 之間的整數，或留空' };
+  if(taxId && !validTaxId(taxId)) return { error: '統一編號格式不正確，請確認 8 碼數字' };
+  if(reason === 'tax_id' && !taxId) return { error: '補發原因選了「加註統一編號」，請填寫統一編號' };
+  if(delivery === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: '請輸入正確的 Email' };
+  if(delivery === 'post' && address.length < 8) return { error: '請輸入完整的郵寄地址（含郵遞區號）' };
+
+  return { payload: {
+    user_id: profile ? profile.userId : null,
+    display_name: profile ? profile.displayName : null,
+    applicant_name: name,
+    mobile: mobile,
+    email: delivery === 'email' ? email : (email || null),
+    fee_type: $('fee-type').value,
+    paid_period: $('paid-period').value.trim() || null,
+    amount: amount,
+    reason: reason,
+    receipt_title: $('receipt-title').value.trim() || null,
+    tax_id: taxId || null,
+    delivery: delivery,
+    address: delivery === 'post' ? address : null,
+    note: $('note').value.trim() || null,
+  } };
+}
+
+function chatSummary(p){
+  return ['【補發收據申請】',
+    '會員名稱：' + p.applicant_name,
+    '手機：' + p.mobile,
+    '項目：' + FEE_LABEL[p.fee_type] + (p.paid_period ? '（' + p.paid_period + '）' : ''),
+    '原因：' + REASON_LABEL[p.reason],
+    '寄送：' + (p.delivery === 'email' ? 'Email ' + p.email : '郵寄'),
+  ].join('\n');
+}
+
+async function submitReq(e){
+  e.preventDefault();
+  var r = readForm();
+  if(r.error){ showErr(r.error); return; }
+  showErr('');
+  var btn = $('submit-btn');
+  btn.disabled = true; btn.textContent = '送出中…';
+  try{
+    var res = await fetch(window.TADA_SB_URL + '/rest/v1/tada_receipt_requests', {
+      method:'POST', headers: Object.assign({}, window.tadaSbHeaders(), { Prefer:'return=minimal' }), body: JSON.stringify(r.payload),
+    });
+    if(!res.ok){
+      var body = await res.text();
+      throw new Error(res.status === 404 || /does not exist|schema cache/.test(body) ? '系統尚未開放這項申請，請改在 LINE 官方帳號留言' : '伺服器回應 ' + res.status);
+    }
+    $('form-view').hidden = true;
+    $('done-view').hidden = false;
+    window.scrollTo({ top: 0 });
+    var inClient = !!(window.liff && liff.isInClient());
+    var spoke = await sayInChat(chatSummary(r.payload));
+    if(inClient && !spoke){
+      $('done-extra').innerHTML = '<p class="sub2" style="margin-top:18px;background:#fff7e6;border:1px solid #e6d29a;border-radius:8px;padding:12px 14px;color:#7a5c14;text-align:left;">'
+        + '最後一步：請回到聊天室<b>傳一則訊息</b>（例如「已申請補發收據」），秘書處才能在 LINE 後台找到您並回覆。</p>';
+    } else if(inClient){
+      setTimeout(function(){ liff.closeWindow(); }, 2600);
+    }
+  }catch(err){
+    showErr('送出失敗：' + err.message);
+    btn.disabled = false; btn.textContent = '送出申請';
+  }
+}
+
+async function init(){
+  document.querySelectorAll('input[name="delivery"]').forEach(function(r){ r.addEventListener('change', syncDelivery); });
+  $('form-view').addEventListener('submit', submitReq);
+  try{ profile = await window.tadaInitLiffOptional('payment'); }catch(e){ profile = null; }
+  if(profile && profile.userId){
+    var b = await rosterBound(profile.userId);
+    if(b && b.bound){
+      $('applicant-name').value = b.company || b.name;
+      var info = $('bound-info');
+      info.textContent = '已綁定會員：' + b.name + (b.member_no ? '（會員編號 ' + b.member_no + '）' : '') + (b.company ? '　' + b.company : '');
+      info.hidden = false;
+    }
+  }
+  $('loading').hidden = true;
+  $('form-view').hidden = false;
+}
+init();
+</script>
+<script>window.tadaBackLink && tadaBackLink();</script>
+</body>
+</html>

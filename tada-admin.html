@@ -168,6 +168,7 @@ tr:hover td{background:rgba(74,124,89,0.06);}
         <button data-tab="members" onclick="switchTab('members')">會員名冊</button>
         <button data-tab="applications" onclick="switchTab('applications')">入會審核</button>
         <button data-tab="payments" onclick="switchTab('payments')">🏦 繳費回報<span id="pay-badge" style="display:none;margin-left:5px;background:#ef5350;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;">0</span></button>
+        <button data-tab="receiptreq" onclick="switchTab('receiptreq')">🧾 補發收據<span id="rr-badge" style="display:none;margin-left:5px;background:#ef5350;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;">0</span></button>
         <a href="/payment/?staff=1" target="_blank" style="padding:10px 14px;font-size:14px;cursor:pointer;color:var(--gray);text-decoration:none;border-radius:4px;letter-spacing:0.05em;white-space:nowrap;display:block;">✍️ 代填繳費回報 ↗</a>
         <button data-tab="mailtpl" onclick="switchTab('mailtpl')">✉ 信件範本</button>
         <button data-tab="mailcenter" onclick="switchTab('mailcenter')">📤 發信中心</button>
@@ -578,6 +579,38 @@ tr:hover td{background:rgba(74,124,89,0.06);}
     <table>
       <thead><tr><th>會員名稱</th><th>手機</th><th>類別</th><th>金額</th><th>後5碼</th><th>狀態</th><th>時間</th><th>操作</th></tr></thead>
       <tbody id="pay-tbody"><tr><td colspan="8" style="text-align:center;color:var(--gray);padding:30px;">點選「重新載入」讀取</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════ 補發收據申請 ══════════ -->
+<div class="page" id="page-receiptreq">
+  <div class="section-header" style="margin-bottom:16px;">
+    <div class="section-title">🧾 補發收據申請</div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-outline btn-sm" onclick="loadReceiptReqs()">↻ 重新載入</button>
+      <span id="rr-status" style="font-size:11px;"></span>
+    </div>
+  </div>
+  <p style="color:var(--gray);font-size:12px;line-height:1.8;margin:-6px 0 14px;">會員從 LINE「會務相關 → 補發收據」送出的申請。核對「繳費回報」或紙本收據存根後，按「開立收據」帶入資料列印，寄出後按「標記已補發」。</p>
+  <div class="stat-row" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+    <div class="stat-card"><div class="stat-label">待處理</div><div class="stat-num" style="color:var(--gold);" id="rr-cnt-pending">–</div></div>
+    <div class="stat-card"><div class="stat-label">已補發</div><div class="stat-num" style="color:#66bb6a;" id="rr-cnt-done">–</div></div>
+    <div class="stat-card"><div class="stat-label">退回</div><div class="stat-num" style="color:#ef5350;" id="rr-cnt-rejected">–</div></div>
+  </div>
+  <div class="toolbar">
+    <select class="filter-select" onchange="filterReceiptReqs(this.value)">
+      <option value="pending">待處理</option>
+      <option value="done">已補發</option>
+      <option value="rejected">退回</option>
+      <option value="">全部</option>
+    </select>
+    <span style="font-size:11px;color:var(--gray);margin-left:auto;">共 <span id="rr-count">0</span> 筆</span>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>申請人</th><th>收據內容</th><th>原因</th><th>寄送</th><th>狀態</th><th>申請時間</th><th>操作</th></tr></thead>
+      <tbody id="rr-tbody"><tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px;">點選「重新載入」讀取</td></tr></tbody>
     </table>
   </div>
 </div>
@@ -1919,6 +1952,7 @@ function switchTab(id){
   if(id==='devices') loadDevices();
   if(id==='ballot') loadBallotScans();
   if(id==='payments') loadPayments();
+  if(id==='receiptreq') loadReceiptReqs();
   if(id==='mailtpl') loadMailTemplates();
   if(id==='mailcenter') loadMailCenter();
   if(id==='votes') loadVotes();
@@ -6985,6 +7019,107 @@ function payMobileCell(p){
   return `<a href="tel:${escapeHtml(p.mobile)}" style="color:var(--gold-lt);text-decoration:none;">${escapeHtml(p.mobile)}</a>`;
 }
 
+/* ══════════ 補發收據申請 ══════════ */
+let allRR=[], rrFilter='pending';
+const RR_FEE={annual:'常年會費',join_annual:'入會費＋常年會費',join:'入會費',donation:'捐款',other:'其他'};
+const RR_REASON={lost:'收據遺失',title_fix:'抬頭更正',tax_id:'加註統編',e_copy:'需要電子檔',other:'其他'};
+const RR_STATUS_HTML={
+  pending:'<span class="status" style="background:rgba(196,146,42,0.15);color:var(--gold);">待處理</span>',
+  done:'<span class="status" style="background:rgba(46,125,50,0.2);color:#66bb6a;">✓ 已補發</span>',
+  rejected:'<span class="status" style="background:rgba(192,57,43,0.15);color:#ef5350;">退回</span>',
+};
+async function loadReceiptReqs(quiet){
+  const status=document.getElementById('rr-status');
+  if(!quiet && status) status.textContent='載入中…';
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_receipt_requests?order=created_at.desc&limit=500`,{headers:SB_HEADERS});
+    if(!res.ok){
+      const body=await res.text();
+      throw new Error(/does not exist|schema cache/.test(body)?'資料表尚未建立，請先執行 supabase/tada_receipt_requests.sql':'HTTP '+res.status);
+    }
+    allRR=await res.json(); renderReceiptReqs();
+    if(!quiet && status){ status.style.color='#66bb6a'; status.textContent=`✓ 已載入 ${allRR.length} 筆`; }
+  }catch(e){ if(status){ status.style.color='#ef5350'; status.textContent='載入失敗：'+e.message; } }
+}
+function filterReceiptReqs(v){ rrFilter=v; renderReceiptReqs(); }
+function renderReceiptReqs(){
+  const cnt=k=>allRR.filter(r=>r.status===k).length;
+  document.getElementById('rr-cnt-pending').textContent=cnt('pending');
+  document.getElementById('rr-cnt-done').textContent=cnt('done');
+  document.getElementById('rr-cnt-rejected').textContent=cnt('rejected');
+  const badge=document.getElementById('rr-badge'), pending=cnt('pending');
+  if(badge){ badge.style.display=pending>0?'inline-block':'none'; badge.textContent=pending; }
+  const data=allRR.filter(r=>!rrFilter||r.status===rrFilter);
+  document.getElementById('rr-count').textContent=data.length;
+  const tb=document.getElementById('rr-tbody');
+  if(!data.length){ tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px;">無資料</td></tr>'; return; }
+  tb.innerHTML=data.map(r=>{
+    const dt=r.created_at?new Date(r.created_at).toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
+    const who=`<b>${escapeHtml(r.applicant_name)}</b><br><a href="tel:${escapeHtml(r.mobile)}" style="color:var(--gold-lt);text-decoration:none;font-family:monospace;font-size:12px;">${escapeHtml(r.mobile)}</a>`;
+    const what=`${RR_FEE[r.fee_type]||escapeHtml(r.fee_type)}${r.amount?` <b style="color:var(--gold);">$${Number(r.amount).toLocaleString()}</b>`:''}`
+      +(r.paid_period?`<br><span style="font-size:11px;color:var(--gray);">${escapeHtml(r.paid_period)}</span>`:'')
+      +(r.receipt_title?`<br><span style="font-size:11px;">抬頭：${escapeHtml(r.receipt_title)}</span>`:'')
+      +(r.tax_id?`<br><span style="font-size:11px;font-family:monospace;">統編 ${escapeHtml(r.tax_id)}</span>`:'');
+    const why=`${RR_REASON[r.reason]||escapeHtml(r.reason)}`+(r.note?`<br><span style="font-size:11px;color:var(--gray);">${escapeHtml(r.note)}</span>`:'');
+    const send=r.delivery==='email'
+      ? `Email<br><a href="mailto:${escapeHtml(r.email||'')}" style="font-size:11px;color:var(--gold-lt);">${escapeHtml(r.email||'')}</a>`
+      : `郵寄<br><span style="font-size:11px;">${escapeHtml(r.address||'')}</span>`;
+    const note=r.admin_note?`<br><span style="font-size:11px;color:var(--gray);">${escapeHtml(r.admin_note)}</span>`:'';
+    const act=r.status==='pending'
+      ? `<div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="btn btn-sm btn-outline" onclick="openReceiptFromReq('${r.id}')">開立收據</button>
+          <button class="btn btn-sm" style="background:rgba(46,125,50,0.2);color:#66bb6a;border:1px solid rgba(46,125,50,0.3);" onclick="setReceiptReq('${r.id}','done')">標記已補發</button>
+          <button class="btn btn-sm" style="background:transparent;color:#ef5350;border:1px solid rgba(192,57,43,0.35);" onclick="setReceiptReq('${r.id}','rejected')">退回</button>
+        </div>`
+      : `<button class="btn btn-sm btn-outline" onclick="setReceiptReq('${r.id}','pending')">改回待處理</button>`;
+    return `<tr>
+      <td data-label="申請人">${who}</td>
+      <td data-label="收據內容" style="font-size:12px;">${what}</td>
+      <td data-label="原因" style="font-size:12px;">${why}</td>
+      <td data-label="寄送" style="font-size:12px;">${send}</td>
+      <td data-label="狀態">${RR_STATUS_HTML[r.status]||escapeHtml(r.status)}${note}</td>
+      <td data-label="申請時間" style="font-size:11px;color:var(--gray);white-space:nowrap;">${dt}</td>
+      <td data-label="操作">${act}</td>
+    </tr>`;
+  }).join('');
+}
+async function setReceiptReq(id,status){
+  const r=allRR.find(x=>x.id===id); if(!r) return;
+  let adminNote=r.admin_note||null;
+  if(status==='rejected'){
+    const why=prompt('退回原因（會顯示在後台紀錄，請另行通知申請人）：', r.admin_note||'');
+    if(why===null) return;
+    adminNote=why.trim().slice(0,500)||null;
+  }
+  const body={status, admin_note:adminNote, handled_at: status==='pending'?null:new Date().toISOString()};
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_receipt_requests?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',headers:{...SB_HEADERS,Prefer:'return=minimal'},body:JSON.stringify(body)});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    allRR=allRR.map(x=>x.id===id?{...x,...body}:x);
+    renderReceiptReqs();
+  }catch(e){ alert('更新失敗：'+e.message); }
+}
+// 依申請內容帶入紙本收據樣式（print/?doc=receipt）；收據編號由秘書處手填
+function openReceiptFromReq(id){
+  const r=allRR.find(x=>x.id===id); if(!r) return;
+  const q=new URLSearchParams({doc:'receipt', name:r.receipt_title||r.applicant_name});
+  const amt=r.amount||0;
+  if(r.fee_type==='join') q.set('join',amt||'');
+  else if(r.fee_type==='annual') q.set('annual',amt||'');
+  else if(r.fee_type==='donation') q.set('donation',amt||'');
+  else if(r.fee_type==='join_annual'){
+    // 章程第三十一條：個人 1,000＋6,000、團體 2,000＋20,000
+    if(amt===7000){ q.set('join',1000); q.set('annual',6000); }
+    else if(amt===22000){ q.set('join',2000); q.set('annual',20000); }
+    else if(amt){ q.set('other',amt); q.set('otherdesc','入會費＋常年會費 '+amt.toLocaleString()); }
+  } else if(amt){ q.set('other',amt); }
+  const notes=['補發'];
+  if(r.tax_id) notes.push('統編 '+r.tax_id);
+  if(r.paid_period) notes.push('原繳費 '+r.paid_period);
+  q.set('note',notes.join('／'));
+  window.open('/print/?'+q.toString(),'_blank','noopener');
+}
+
 const PAY_STATUS_HTML = {
   pending:'<span class="status" style="background:rgba(196,146,42,0.15);color:var(--gold);">待確認</span>',
   confirmed:'<span class="status" style="background:rgba(46,125,50,0.2);color:#66bb6a;">✓ 已確認</span>',
@@ -7760,6 +7895,7 @@ function showApp(user){
   const who = document.getElementById('admin-who');
   if(who) who.textContent = user.email;
   loadMailTemplates();      // 預載信件公版，供寄信函式使用
+  loadReceiptReqs(true);    // 預載補發收據待處理數（導覽徽章）
   switchTab('dashboard');   // 預設分頁 + 設定分層選單 active 狀態
 }
 
