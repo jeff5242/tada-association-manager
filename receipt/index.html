@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>電子收據查驗｜台灣科技農企業發展協會</title>
+<script src="../assets/liff-common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#111;--green:#1e3320;--gold:#d4a853;--ok:#1f6b33;--ok-bg:#e7f3e9;--bad:#a8261c;--bad-bg:#fbeae8;--line:#d9d6ca}
+body{font-family:'Noto Serif TC',serif;background:#e8e8e0;color:var(--ink);padding:20px 12px 40px}
+[hidden]{display:none!important}
+::selection{background:var(--gold);color:var(--green)}
+.wrap{max-width:794px;margin:0 auto;display:grid;gap:14px}
+.status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;border-radius:10px;font-family:'Noto Sans TC',sans-serif;font-size:16px;font-weight:700}
+.status.ok{background:var(--ok-bg);color:var(--ok);border:1px solid #b9dcc0}
+.status.bad{background:var(--bad-bg);color:var(--bad);border:1px solid #efc2bd}
+.status small{font-weight:500;font-size:13px;opacity:.9}
+.status a{color:inherit}
+.toolbar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{padding:12px 24px;font-family:'Noto Sans TC',sans-serif;font-size:15px;font-weight:700;border:none;border-radius:8px;cursor:pointer;text-decoration:none}
+.btn.print{background:var(--green);color:var(--gold)}
+.btn.light{background:#fff;color:var(--green);border:1px solid #ccc}
+.btn:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.sheet{width:100%;background:#fff;padding:48px 52px 40px;box-shadow:0 4px 24px rgba(0,0,0,.15);overflow-x:auto}
+.r-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.r-title{font-size:28px;font-weight:900;letter-spacing:8px}
+.r-no{font-family:'Noto Sans TC',sans-serif;color:#c0110d;font-size:20px;font-weight:700;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.r-date{text-align:right;font-size:17px;letter-spacing:2px;margin-bottom:12px}
+.r-table{width:100%;min-width:620px;border-collapse:collapse;font-size:18px;table-layout:fixed}
+.r-table td{border:1.5px solid #222;padding:10px 12px;vertical-align:middle}
+.r-il{width:130px;text-align:center;font-weight:700;white-space:nowrap;background:#faf9f2;letter-spacing:6px}
+.r-val{font-weight:700;font-variant-numeric:tabular-nums}
+.r-val small{font-weight:400;font-size:14px;color:#444;margin-left:6px}
+.r-seal{width:170px;text-align:center;font-family:'Noto Sans TC',sans-serif;font-size:12px;color:#333;line-height:1.6}
+.r-seal .qr{width:120px;height:120px;margin:0 auto 6px}
+.r-seal .qr svg{width:100%;height:100%;display:block}
+.r-seal b{display:block;font-size:13px;letter-spacing:1px;font-variant-numeric:tabular-nums}
+.r-corner{position:relative;height:70px;padding:0!important}
+.r-corner svg{position:absolute;inset:0;width:100%;height:100%}
+.r-corner span{position:absolute;font-size:14px;font-weight:700;font-family:'Noto Sans TC',sans-serif}
+.r-corner .c-name{top:7px;right:12px}
+.r-corner .c-amt{top:50%;left:10px;transform:translateY(-50%)}
+.r-corner .c-item{bottom:7px;left:52%;transform:translateX(-50%)}
+.r-unit{font-size:21px;font-weight:900;letter-spacing:1px}
+.r-unit small{display:block;font-size:14px;font-weight:500;letter-spacing:0;color:#333;font-family:'Noto Sans TC',sans-serif}
+.r-total-row td{padding:14px 12px}
+.r-total{font-size:19px;font-weight:700;letter-spacing:2px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.r-boxes{display:inline-flex;margin:0 8px}
+.r-boxes .cell{width:36px;border:1px solid #333;border-left:none;text-align:center}
+.r-boxes .cell:first-child{border-left:1px solid #333}
+.r-boxes .dg{display:block;font-size:20px;font-weight:700;line-height:1.4;min-height:28px}
+.r-boxes .u{display:block;font-size:11px;color:#666;font-family:'Noto Sans TC',sans-serif;border-top:1px solid #ccc;padding:2px 0}
+.r-sign{display:flex;justify-content:space-around;flex-wrap:wrap;gap:10px;margin-top:28px;font-size:18px;font-family:'Noto Sans TC',sans-serif}
+.r-sign i{font-style:normal}
+.r-sign u{text-decoration:none;border-bottom:1px solid #333;display:inline-block;min-width:96px;text-align:center;font-weight:700}
+.r-foot{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);font-family:'Noto Sans TC',sans-serif;font-size:13px;line-height:1.9;color:#333;display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 18px}
+.r-foot b{color:#000}
+.void-mark{position:relative}
+.void-mark::after{content:"作廢";position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) rotate(-18deg);font-family:'Noto Sans TC',sans-serif;font-size:120px;font-weight:900;letter-spacing:20px;color:rgba(168,38,28,.22);border:8px solid rgba(168,38,28,.22);padding:4px 30px;border-radius:12px;pointer-events:none}
+.lookup{background:#fff;border-radius:12px;padding:28px;box-shadow:0 4px 24px rgba(0,0,0,.08);font-family:'Noto Sans TC',sans-serif}
+.lookup h1{font-family:'Noto Serif TC',serif;font-size:24px;color:var(--green)}
+.lookup p{margin-top:8px;font-size:14px;color:#555;line-height:1.8}
+.lookup form{margin-top:18px;display:grid;gap:12px}
+.lookup label{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--green)}
+.lookup input{font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:8px;text-transform:uppercase;letter-spacing:.06em}
+.msg{font-family:'Noto Sans TC',sans-serif;font-size:14px;color:var(--bad);min-height:1.4em}
+.loading{text-align:center;font-family:'Noto Sans TC',sans-serif;color:#555;padding:60px 0}
+@media (max-width:640px){.sheet{padding:28px 18px}.r-title{font-size:22px;letter-spacing:4px}}
+@media print{
+  body{background:#fff;padding:0}
+  .toolbar,.lookup{display:none!important}
+  .wrap{max-width:none}
+  .status{border-radius:0;margin:0 22mm;padding:6px 0;background:none!important;border:none;font-size:12px}
+  .sheet{box-shadow:none;padding:10mm 22mm}
+  .r-table{min-width:0}
+  @page{size:A4;margin:12mm 0}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div id="loading" class="loading">查驗中…</div>
+
+  <div id="status" class="status" role="status" hidden></div>
+  <div id="toolbar" class="toolbar" hidden>
+    <button type="button" class="btn print" onclick="window.print()">列印／另存 PDF</button>
+    <a class="btn light" href="/receipt/">查驗其他收據</a>
+  </div>
+  <article id="sheet" class="sheet" hidden></article>
+
+  <section id="lookup" class="lookup" hidden>
+    <h1>電子收據查驗</h1>
+    <p>掃描收據上的 QR Code 會直接顯示查驗結果。沒有 QR Code 時，請輸入收據上的「收據編號」與「查驗碼」。</p>
+    <form id="lookup-form" novalidate>
+      <label>收據編號<input id="in-no" maxlength="20" autocomplete="off" placeholder="例：E115-0001"></label>
+      <label>查驗碼<input id="in-code" maxlength="12" autocomplete="off" placeholder="8 碼英數"></label>
+      <div class="msg" id="lookup-msg" role="alert"></div>
+      <button type="submit" class="btn print">查驗</button>
+    </form>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var NOT_FOUND = '查無此收據，或查驗碼不正確。';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function money(n) { return n ? Number(n).toLocaleString('en-US') : ''; }
+  function rocDate(iso) {
+    var p = String(iso || '').split('-').map(Number);
+    return p.length === 3 ? '中華民國 ' + (p[0] - 1911) + ' 年 ' + p[1] + ' 月 ' + p[2] + ' 日' : '';
+  }
+  function rocTime(ts) {
+    var d = new Date(ts);
+    return isNaN(d) ? '' : (d.getFullYear() - 1911) + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function fmtCode(c) { return String(c || '').replace(/^(.{4})(.{4})$/, '$1-$2'); }
+
+  async function rpc(name, body) {
+    var r = await fetch(window.TADA_SB_URL + '/rest/v1/rpc/' + name, { method: 'POST', headers: window.tadaSbHeaders(), body: JSON.stringify(body) });
+    if (!r.ok) throw new Error('查驗服務暫時無法使用（' + r.status + '），請稍後再試。');
+    return r.json();
+  }
+
+  function qrSvg(text) {
+    if (typeof qrcode !== 'function') return '';
+    var q = qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  }
+
+  function render(r) {
+    var url = location.origin + '/receipt/?t=' + encodeURIComponent(r.verify_token);
+    var org = r.org || {}, sg = r.signers || {};
+    var isVoid = r.status === 'void';
+
+    var st = $('status');
+    st.className = 'status ' + (isVoid ? 'bad' : 'ok');
+    if (isVoid) {
+      st.innerHTML = '✕ 本收據已作廢<small>作廢日期 ' + esc(rocTime(r.voided_at)) + '</small>'
+        + (r.replaced_by ? '<small>已改開 <a href="/receipt/?t=' + encodeURIComponent(r.replaced_by.verify_token) + '">' + esc(r.replaced_by.receipt_no) + '</a></small>' : '');
+    } else {
+      st.innerHTML = '✓ 本收據有效<small>資料來自台灣科技農企業發展協會收據資料庫</small>';
+    }
+
+    var items = [
+      ['入　會　費', money(r.amt_join)],
+      ['常　年　會　費', money(r.amt_annual)],
+      ['永久會員會費', money(r.amt_permanent)],
+      ['一　般　捐　款', money(r.amt_donation)],
+      ['其　　　　他', r.amt_other ? money(r.amt_other) + (r.other_desc ? '<small>' + esc(r.other_desc) + '</small>' : '') : ''],
+      ['備　　　　註', esc([r.fee_period ? '會期 ' + r.fee_period : '', r.note || ''].filter(Boolean).join('　'))],
+    ];
+    var units = ['佰', '拾', '萬', '仟', '佰', '拾', '元'];
+    var digits = String(r.total).padStart(units.length, ' ').slice(-units.length).split('');
+    var boxes = units.map(function (u, i) {
+      return '<div class="cell"><span class="dg">' + (digits[i] && digits[i] !== ' ' ? esc(digits[i]) : '&nbsp;') + '</span><span class="u">' + u + '</span></div>';
+    }).join('');
+    var seal = sg.seal_mode === 'stamp_image'
+      ? '（用印處）'
+      : '<div class="qr">' + qrSvg(url) + '</div>本收據由系統開立<br>掃描 QR Code 查驗<b>查驗碼 ' + esc(fmtCode(r.verify_code)) + '</b>';
+    var rows = items.map(function (it, i) {
+      return '<tr><td class="r-il">' + it[0] + '</td><td class="r-val">' + it[1] + '</td></tr>';
+    }).join('');
+    var name = function (n) { return '<u>' + (n ? esc(n) : '&nbsp;') + '</u>'; };
+    var orgLine = [
+      org.tax_id ? '協會統一編號 <b>' + esc(org.tax_id) + '</b>' : '',
+      org.cert_no ? '立案證書字號 <b>' + esc(org.cert_no) + '</b>' : '',
+      org.address ? '會址 ' + esc(org.address) : '',
+    ].filter(Boolean).join('<br>');
+
+    var sheet = $('sheet');
+    sheet.className = 'sheet' + (isVoid ? ' void-mark' : '');
+    sheet.innerHTML =
+      '<div class="r-head"><div class="r-title">' + esc(org.name || '台灣科技農企業發展協會') + '收據</div>'
+      + '<div class="r-no">NO：' + esc(r.receipt_no) + '</div></div>'
+      + '<div class="r-date">' + esc(rocDate(r.issued_date)) + '</div>'
+      + '<table class="r-table"><tr>'
+      +   '<td class="r-corner"><svg viewBox="0 0 130 70" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="0" x2="130" y2="38" stroke="#222" stroke-width="1"/><line x1="0" y1="0" x2="70" y2="70" stroke="#222" stroke-width="1"/></svg>'
+      +     '<span class="c-name">姓　名</span><span class="c-amt">金額</span><span class="c-item">項　目</span></td>'
+      +   '<td class="r-unit">' + esc(r.payer_name) + (r.payer_tax_id ? '<small>統一編號 ' + esc(r.payer_tax_id) + '</small>' : '') + '</td>'
+      +   '<td class="r-seal" rowspan="7">' + seal + '</td>'
+      + '</tr>' + rows
+      + '<tr class="r-total-row"><td colspan="3"><div class="r-total">合　計　新臺幣<div class="r-boxes">' + boxes + '</div>元整</div></td></tr>'
+      + '</table>'
+      + '<div class="r-sign"><i>理事長：' + name(sg.chairman) + '</i><i>會　計：' + name(sg.treasurer) + '</i><i>經手人：' + name(sg.handler) + '</i></div>'
+      + '<div class="r-foot"><div>' + (orgLine || '&nbsp;') + '</div>'
+      + '<div>查驗網址 <b>tada-ai.org.tw/receipt</b><br>收據編號 <b>' + esc(r.receipt_no) + '</b>　查驗碼 <b>' + esc(fmtCode(r.verify_code)) + '</b></div></div>';
+
+    document.title = r.receipt_no + ' 電子收據｜台灣科技農企業發展協會';
+    $('loading').hidden = true;
+    $('lookup').hidden = true;
+    st.hidden = false;
+    $('toolbar').hidden = false;
+    sheet.hidden = false;
+  }
+
+  function showLookup(msg) {
+    $('loading').hidden = true;
+    $('status').hidden = true;
+    $('toolbar').hidden = true;
+    $('sheet').hidden = true;
+    $('lookup').hidden = false;
+    $('lookup-msg').textContent = msg || '';
+  }
+
+  $('lookup-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var no = $('in-no').value.trim().toUpperCase(), code = $('in-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    if (!no || code.length !== 8) { $('lookup-msg').textContent = '請輸入收據編號與 8 碼查驗碼。'; return; }
+    $('lookup-msg').textContent = '查驗中…';
+    try {
+      var r = await rpc('receipt_by_code', { p_no: no, p_code: code });
+      if (!r) { $('lookup-msg').textContent = NOT_FOUND; return; }
+      history.replaceState(null, '', '/receipt/?t=' + encodeURIComponent(r.verify_token));
+      render(r);
+    } catch (err) { $('lookup-msg').textContent = err.message; }
+  });
+
+  (async function init() {
+    var t = new URLSearchParams(location.search).get('t');
+    if (!t) { showLookup(''); return; }
+    try {
+      var r = await rpc('receipt_by_token', { p_token: t });
+      if (!r) { showLookup(NOT_FOUND); return; }
+      render(r);
+    } catch (err) { showLookup(err.message); }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -11,6 +11,8 @@ Disallow: /vote/
 Disallow: /runoff/
 Disallow: /election-report/
 Disallow: /print/
+Disallow: /receipt/
+Disallow: /namecard/
 Disallow: /portal.html
 Disallow: /docs/
 

@@ -24,6 +24,9 @@ body{background:var(--bg);color:var(--ink);font-family:'Noto Sans TC',sans-serif
 .tab.active{background:rgba(196,146,42,0.15);color:var(--gold-lt);}
 .tab:hover:not(.active){background:rgba(255,255,255,0.05);color:var(--ink);}
 .tab-group{position:relative;}
+.er-f{display:grid;gap:4px;font-size:12px;color:var(--gray);}
+.er-f input,.er-f select{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--ink);padding:9px 10px;font-size:14px;outline:none;font-family:inherit;}
+.er-f input:focus-visible,.er-f select:focus-visible{border-color:var(--gold);}
 .tab-menu{position:absolute;top:100%;left:0;margin-top:5px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:4px;min-width:150px;display:none;flex-direction:column;gap:2px;box-shadow:0 10px 28px rgba(0,0,0,0.45);z-index:200;}
 .tab-group.open .tab-menu{display:flex;}
 .tab-menu button{padding:10px 14px;font-size:14px;cursor:pointer;color:var(--gray);border:none;background:none;text-align:left;border-radius:4px;letter-spacing:0.05em;white-space:nowrap;}
@@ -168,6 +171,7 @@ tr:hover td{background:rgba(74,124,89,0.06);}
         <button data-tab="members" onclick="switchTab('members')">會員名冊</button>
         <button data-tab="applications" onclick="switchTab('applications')">入會審核</button>
         <button data-tab="payments" onclick="switchTab('payments')">🏦 繳費回報<span id="pay-badge" style="display:none;margin-left:5px;background:#ef5350;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;">0</span></button>
+        <button data-tab="ereceipts" onclick="switchTab('ereceipts')">🧾 電子收據</button>
         <button data-tab="receiptreq" onclick="switchTab('receiptreq')">🧾 補發收據<span id="rr-badge" style="display:none;margin-left:5px;background:#ef5350;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;">0</span></button>
         <a href="/payment/?staff=1" target="_blank" style="padding:10px 14px;font-size:14px;cursor:pointer;color:var(--gray);text-decoration:none;border-radius:4px;letter-spacing:0.05em;white-space:nowrap;display:block;">✍️ 代填繳費回報 ↗</a>
         <button data-tab="mailtpl" onclick="switchTab('mailtpl')">✉ 信件範本</button>
@@ -580,6 +584,81 @@ tr:hover td{background:rgba(74,124,89,0.06);}
       <thead><tr><th>會員名稱</th><th>手機</th><th>類別</th><th>金額</th><th>後5碼</th><th>狀態</th><th>時間</th><th>操作</th></tr></thead>
       <tbody id="pay-tbody"><tr><td colspan="8" style="text-align:center;color:var(--gray);padding:30px;">點選「重新載入」讀取</td></tr></tbody>
     </table>
+  </div>
+</div>
+
+<!-- ══════════ 電子收據 ══════════ -->
+<div class="page" id="page-ereceipts">
+  <div class="section-header" style="margin-bottom:12px;">
+    <div class="section-title">🧾 電子收據</div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-gold btn-sm" onclick="openIssueReceipt({})">＋ 開立收據</button>
+      <button class="btn btn-outline btn-sm" onclick="loadEReceipts()">↻ 重新載入</button>
+      <button class="btn btn-outline btn-sm" onclick="exportEReceipts()">⬇ 匯出清冊</button>
+      <button class="btn btn-outline btn-sm" onclick="toggleReceiptSettings()">⚙ 收據設定</button>
+      <span id="er-status" style="font-size:11px;"></span>
+    </div>
+  </div>
+  <p style="color:var(--gray);font-size:12px;line-height:1.8;margin:0 0 14px;">開立後產生收據連結與 QR Code，任何人都能在 tada-ai.org.tw/receipt 查驗真偽。收據內容開立後不能修改，開錯請「作廢」再重開；作廢的號碼不會重用。也可以從「繳費回報」已確認的那一列直接開立。</p>
+
+  <div class="section-card" id="er-settings" style="display:none;margin-bottom:16px;">
+    <div class="section-header"><div class="section-title" style="font-size:15px;">⚙ 收據設定</div><span id="ers-status" style="margin-left:auto;font-size:12px;align-self:center;color:var(--gray);"></span></div>
+    <p style="color:var(--gray);font-size:12px;line-height:1.8;margin:4px 0 12px;">開立當下的設定會存進收據（快照），之後改設定不影響已開立的收據。換屆時在這裡改理事長姓名即可。</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;">
+      <label class="er-f">協會名稱<input id="ers-org_name" maxlength="60"></label>
+      <label class="er-f">協會統一編號<input id="ers-org_tax_id" maxlength="8" inputmode="numeric"></label>
+      <label class="er-f">立案證書字號<input id="ers-org_cert_no" maxlength="60" placeholder="待秘書長提供"></label>
+      <label class="er-f">會址<input id="ers-org_address" maxlength="120" placeholder="待秘書長提供"></label>
+      <label class="er-f">理事長<input id="ers-receipt_chairman" maxlength="20"></label>
+      <label class="er-f">會計<input id="ers-receipt_treasurer" maxlength="20"></label>
+      <label class="er-f">經手人<input id="ers-receipt_handler" maxlength="20"></label>
+      <label class="er-f">用印方式<select id="ers-receipt_seal_mode"><option value="system_note">系統開立註記＋QR（不放印章圖）</option><option value="stamp_image">保留用印處（印出後蓋章）</option></select></label>
+      <label class="er-f">編號字首<input id="ers-receipt_series_prefix" maxlength="3"></label>
+    </div>
+    <div style="margin-top:12px;text-align:right;"><button class="btn btn-gold btn-sm" onclick="saveReceiptSettings()">儲存設定</button></div>
+  </div>
+
+  <div class="toolbar">
+    <select class="filter-select" id="er-year" onchange="renderEReceipts()"></select>
+    <select class="filter-select" id="er-filter" onchange="renderEReceipts()">
+      <option value="">全部狀態</option><option value="issued">有效</option><option value="void">已作廢</option>
+    </select>
+    <input id="er-q" class="filter-select" placeholder="搜尋編號或抬頭" oninput="renderEReceipts()" style="min-width:160px;">
+    <span style="font-size:11px;color:var(--gray);margin-left:auto;">共 <span id="er-count">0</span> 張・合計 <span id="er-sum">$0</span></span>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>收據編號</th><th>日期</th><th>抬頭</th><th>金額</th><th>狀態</th><th>開立者</th><th>操作</th></tr></thead>
+      <tbody id="er-tbody"><tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px;">點選「重新載入」讀取</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="er-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center;" onclick="if(event.target===this)closeIssueReceipt()">
+  <div style="background:var(--surface);border:1px solid var(--border);padding:26px;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;">
+    <div style="font-family:'Noto Serif TC',serif;font-size:15px;font-weight:600;color:var(--white);margin-bottom:4px;">🧾 開立電子收據</div>
+    <div id="er-src" style="font-size:11px;color:var(--gray);margin-bottom:12px;"></div>
+    <div id="er-form" style="display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;">
+      <label class="er-f" style="grid-column:1/-1;">會員（選填，選了才會出現在會員的「我的收據」）<input id="er-member" list="er-member-list" placeholder="輸入會員編號或名稱" autocomplete="off" oninput="pickReceiptMember()"><datalist id="er-member-list"></datalist></label>
+      <label class="er-f" style="grid-column:1/-1;">收據抬頭 *<input id="er-payer" maxlength="80"></label>
+      <label class="er-f">統一編號<input id="er-taxid" maxlength="8" inputmode="numeric" placeholder="個人免填"></label>
+      <label class="er-f">收據日期 *<input id="er-date" type="date"></label>
+      <label class="er-f">入會費<input id="er-join" type="number" min="0" step="1" oninput="sumReceipt()"></label>
+      <label class="er-f">常年會費<input id="er-annual" type="number" min="0" step="1" oninput="sumReceipt()"></label>
+      <label class="er-f">永久會員會費<input id="er-permanent" type="number" min="0" step="1" oninput="sumReceipt()"></label>
+      <label class="er-f">一般捐款<input id="er-donation" type="number" min="0" step="1" oninput="sumReceipt()"></label>
+      <label class="er-f">其他金額<input id="er-other" type="number" min="0" step="1" oninput="sumReceipt()"></label>
+      <label class="er-f">其他說明<input id="er-otherdesc" maxlength="60"></label>
+      <label class="er-f">會期<input id="er-period" maxlength="40" placeholder="例：115/08–118/07"></label>
+      <label class="er-f">備註<input id="er-note" maxlength="120"></label>
+    </div>
+    <div style="margin-top:12px;font-size:14px;">合計 <b id="er-total" style="color:var(--gold);font-size:18px;">$0</b></div>
+    <div id="er-msg" style="font-size:12px;margin-top:8px;min-height:1.2em;"></div>
+    <div id="er-result" style="display:none;margin-top:10px;background:rgba(46,125,50,0.12);border:1px solid rgba(46,125,50,0.3);padding:12px;font-size:13px;line-height:1.9;"></div>
+    <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap;">
+      <button class="btn btn-outline" onclick="closeIssueReceipt()">關閉</button>
+      <button class="btn btn-gold" id="er-issue-btn" onclick="issueReceipt()">開立（取號後不能修改）</button>
+    </div>
   </div>
 </div>
 
@@ -1953,6 +2032,7 @@ function switchTab(id){
   if(id==='ballot') loadBallotScans();
   if(id==='payments') loadPayments();
   if(id==='receiptreq') loadReceiptReqs();
+  if(id==='ereceipts') loadEReceipts();
   if(id==='mailtpl') loadMailTemplates();
   if(id==='mailcenter') loadMailCenter();
   if(id==='votes') loadVotes();
@@ -7019,6 +7099,221 @@ function payMobileCell(p){
   return `<a href="tel:${escapeHtml(p.mobile)}" style="color:var(--gold-lt);text-decoration:none;">${escapeHtml(p.mobile)}</a>`;
 }
 
+/* ══════════ 電子收據 ══════════ */
+let allER=[], erMembers=null, erCtx={}, erSettings={};
+const ER_KEYS=['org_name','org_tax_id','org_cert_no','org_address','receipt_chairman','receipt_treasurer','receipt_handler','receipt_seal_mode','receipt_series_prefix'];
+function erUrl(token){ return 'https://tada-ai.org.tw/receipt/?t='+encodeURIComponent(token); }
+function erTodayISO(){ return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10); }
+function erTableMissing(body){ return /does not exist|schema cache|PGRST20/.test(body); }
+
+async function loadEReceipts(){
+  const st=document.getElementById('er-status'); st.style.color=''; st.textContent='載入中…';
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_receipts?order=series.desc,seq.desc&limit=2000&select=id,receipt_no,series,seq,issued_date,status,member_no,payer_name,payer_tax_id,amt_join,amt_annual,amt_permanent,amt_donation,amt_other,other_desc,total,fee_period,note,source_table,verify_token,void_reason,voided_at,issued_by,created_at`,{headers:SB_HEADERS});
+    if(!res.ok){ const b=await res.text(); throw new Error(erTableMissing(b)?'資料表尚未建立，請先執行 supabase/tada_receipts.sql':'HTTP '+res.status); }
+    allER=await res.json();
+    const years=[...new Set(allER.map(r=>r.series))];
+    const sel=document.getElementById('er-year'), keep=sel.value;
+    sel.innerHTML='<option value="">全部年度</option>'+years.map(y=>`<option value="${escapeHtml(y)}">${escapeHtml(y)}（民國 ${escapeHtml(y.replace(/^\D+/,''))} 年）</option>`).join('');
+    if(keep && years.includes(keep)) sel.value=keep;
+    renderEReceipts();
+    st.style.color='#66bb6a'; st.textContent=`✓ 已載入 ${allER.length} 張`;
+  }catch(e){ st.style.color='#ef5350'; st.textContent='載入失敗：'+e.message; }
+}
+function erFiltered(){
+  const y=document.getElementById('er-year').value, f=document.getElementById('er-filter').value, q=document.getElementById('er-q').value.trim().toLowerCase();
+  return allER.filter(r=>(!y||r.series===y)&&(!f||r.status===f)&&(!q||(r.receipt_no+' '+r.payer_name).toLowerCase().includes(q)));
+}
+function renderEReceipts(){
+  const data=erFiltered();
+  document.getElementById('er-count').textContent=data.length;
+  document.getElementById('er-sum').textContent='$'+data.filter(r=>r.status==='issued').reduce((s,r)=>s+r.total,0).toLocaleString();
+  const tb=document.getElementById('er-tbody');
+  if(!data.length){ tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px;">無資料</td></tr>'; return; }
+  tb.innerHTML=data.map(r=>{
+    const parts=[['入會',r.amt_join],['常年',r.amt_annual],['永久',r.amt_permanent],['捐款',r.amt_donation],['其他',r.amt_other]].filter(x=>x[1]).map(x=>`${x[0]} ${x[1].toLocaleString()}`).join('・');
+    const status=r.status==='issued'
+      ? '<span class="status" style="background:rgba(46,125,50,0.2);color:#66bb6a;">有效</span>'
+      : `<span class="status" style="background:rgba(192,57,43,0.15);color:#ef5350;">已作廢</span><br><span style="font-size:11px;color:var(--gray);">${escapeHtml(r.void_reason||'')}</span>`;
+    const act=`<div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="btn btn-sm btn-outline" href="${erUrl(r.verify_token)}" target="_blank" rel="noopener">查看</a>
+      <button class="btn btn-sm btn-outline" onclick="copyEReceiptLink('${r.id}')">複製連結</button>
+      ${r.status==='issued'?`<button class="btn btn-sm" style="background:transparent;color:#ef5350;border:1px solid rgba(192,57,43,0.35);" onclick="voidEReceipt('${r.id}')">作廢</button>`:''}
+    </div>`;
+    return `<tr>
+      <td data-label="收據編號" style="font-family:monospace;font-weight:700;color:var(--gold-lt);white-space:nowrap;">${escapeHtml(r.receipt_no)}</td>
+      <td data-label="日期" style="white-space:nowrap;font-size:12px;">${escapeHtml(r.issued_date)}</td>
+      <td data-label="抬頭"><b>${escapeHtml(r.payer_name)}</b>${r.payer_tax_id?`<br><span style="font-size:11px;font-family:monospace;">統編 ${escapeHtml(r.payer_tax_id)}</span>`:''}${r.member_no?`<br><span style="font-size:11px;color:var(--gray);">會員 ${escapeHtml(r.member_no)}</span>`:''}</td>
+      <td data-label="金額"><b style="color:var(--gold);">$${r.total.toLocaleString()}</b><br><span style="font-size:11px;color:var(--gray);">${escapeHtml(parts)}</span></td>
+      <td data-label="狀態">${status}</td>
+      <td data-label="開立者" style="font-size:11px;color:var(--gray);">${escapeHtml(r.issued_by)}</td>
+      <td data-label="操作">${act}</td>
+    </tr>`;
+  }).join('');
+}
+async function copyEReceiptLink(id){
+  const r=allER.find(x=>x.id===id); if(!r) return;
+  try{ await navigator.clipboard.writeText(erUrl(r.verify_token)); toastER('已複製 '+r.receipt_no+' 的收據連結'); }
+  catch(e){ prompt('複製這個連結：', erUrl(r.verify_token)); }
+}
+function toastER(msg){ const st=document.getElementById('er-status'); st.style.color='#66bb6a'; st.textContent=msg; }
+async function voidEReceipt(id){
+  const r=allER.find(x=>x.id===id); if(!r) return;
+  const reason=prompt(`作廢 ${r.receipt_no}（${r.payer_name}，$${r.total.toLocaleString()}）\n作廢後號碼不會重用，也不能恢復。\n請輸入作廢原因：`,'');
+  if(reason===null) return;
+  if(!reason.trim()){ alert('作廢必須填寫原因。'); return; }
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/rpc/receipt_void`,{method:'POST',headers:SB_HEADERS,body:JSON.stringify({p_id:id,p_reason:reason.trim()})});
+    if(!res.ok){ const b=await res.json().catch(()=>({})); throw new Error(b.message||('HTTP '+res.status)); }
+    await loadEReceipts(); toastER(`✓ 已作廢 ${r.receipt_no}`);
+  }catch(e){ alert('作廢失敗：'+e.message); }
+}
+function exportEReceipts(){
+  const data=erFiltered(); if(!data.length){ alert('目前篩選沒有收據可匯出。'); return; }
+  // 防公式注入：= + - @ 開頭的文字前面加單引號
+  const cell=v=>{ let t=String(v==null?'':v); if(/^[=+\-@]/.test(t)) t="'"+t; return `"${t.replace(/"/g,'""')}"`; };
+  const head=['收據編號','收據日期','抬頭','統一編號','會員編號','入會費','常年會費','永久會員會費','一般捐款','其他','其他說明','合計','會期','備註','狀態','作廢原因','作廢時間','開立者','建立時間'];
+  const rows=data.map(r=>[r.receipt_no,r.issued_date,r.payer_name,r.payer_tax_id,r.member_no,r.amt_join,r.amt_annual,r.amt_permanent,r.amt_donation,r.amt_other,r.other_desc,r.total,r.fee_period,r.note,r.status==='issued'?'有效':'作廢',r.void_reason,r.voided_at?new Date(r.voided_at).toLocaleString('zh-TW'):'',r.issued_by,new Date(r.created_at).toLocaleString('zh-TW')]);
+  const csv='﻿'+[head,...rows].map(row=>row.map(cell).join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=`TADA_電子收據清冊_${document.getElementById('er-year').value||'全部'}_${erTodayISO()}.csv`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+// ── 收據設定 ──
+async function toggleReceiptSettings(){
+  const box=document.getElementById('er-settings');
+  const show=box.style.display==='none'; box.style.display=show?'block':'none';
+  if(!show) return;
+  const st=document.getElementById('ers-status'); st.textContent='載入中…';
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_receipt_settings?select=key,value`,{headers:SB_HEADERS});
+    if(!res.ok){ const b=await res.text(); throw new Error(erTableMissing(b)?'資料表尚未建立':'HTTP '+res.status); }
+    erSettings=Object.fromEntries((await res.json()).map(r=>[r.key,r.value]));
+    ER_KEYS.forEach(k=>{ const el=document.getElementById('ers-'+k); if(el) el.value=erSettings[k]||''; });
+    st.textContent='';
+  }catch(e){ st.textContent='載入失敗：'+e.message; }
+}
+async function saveReceiptSettings(){
+  const st=document.getElementById('ers-status');
+  const tax=document.getElementById('ers-org_tax_id').value.trim();
+  if(tax && !/^\d{8}$/.test(tax)){ st.textContent='協會統一編號必須是 8 碼數字'; return; }
+  const prefix=document.getElementById('ers-receipt_series_prefix').value.trim().toUpperCase();
+  if(!/^[A-Z]{1,3}$/.test(prefix)){ st.textContent='編號字首必須是 1–3 個英文字母'; return; }
+  document.getElementById('ers-receipt_series_prefix').value=prefix;
+  const who=(TadaAuth.email&&TadaAuth.email())||null;
+  const rows=ER_KEYS.map(k=>({key:k,value:document.getElementById('ers-'+k).value.trim(),updated_at:new Date().toISOString(),updated_by:who}));
+  st.textContent='儲存中…';
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_receipt_settings?on_conflict=key`,{method:'POST',headers:{...SB_HEADERS,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    st.style.color='#66bb6a'; st.textContent='✓ 已儲存，之後開立的收據會使用新設定';
+  }catch(e){ st.style.color='#ef5350'; st.textContent='儲存失敗：'+e.message; }
+}
+
+// ── 開立 ──
+async function ensureReceiptMembers(){
+  if(erMembers) return erMembers;
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_members?hidden=eq.false&order=member_no&select=id,member_no,name,company,member_type`,{headers:SB_HEADERS});
+    erMembers=res.ok?await res.json():[];
+  }catch(e){ erMembers=[]; }
+  document.getElementById('er-member-list').innerHTML=erMembers.map(m=>`<option value="${escapeHtml(m.member_no+'｜'+(m.company||m.name))}"></option>`).join('');
+  return erMembers;
+}
+function memberLabel(m){ return m.member_no+'｜'+(m.company||m.name); }
+function pickReceiptMember(){
+  const v=document.getElementById('er-member').value.trim();
+  const m=(erMembers||[]).find(x=>memberLabel(x)===v);
+  erCtx.member=m||null;
+  if(m && !document.getElementById('er-payer').value.trim()) document.getElementById('er-payer').value=m.company||m.name;
+}
+function sumReceipt(){
+  const n=id=>Math.max(0,Math.round(Number(document.getElementById(id).value)||0));
+  const t=n('er-join')+n('er-annual')+n('er-permanent')+n('er-donation')+n('er-other');
+  document.getElementById('er-total').textContent='$'+t.toLocaleString();
+  return t;
+}
+// 依繳費類別拆分金額（章程第三十一條）；金額不符標準時不拆，交給管理者填
+function splitFee(type, amount){
+  const std={personal_new:[1000,6000],group_new:[2000,20000],personal_renew:[0,6000],group_renew:[0,20000]}[type];
+  if(std && amount===std[0]+std[1]) return {join:std[0]||'',annual:std[1]};
+  return {other:amount||'',otherdesc:PAY_TYPE[type]||''};
+}
+async function openIssueReceipt(pre){
+  erCtx={source_table:pre.source_table||'manual', source_id:pre.source_id||null, member:null};
+  await ensureReceiptMembers();
+  const set=(id,v)=>{ document.getElementById(id).value=(v==null?'':v); };
+  set('er-member',''); set('er-payer',pre.payer_name); set('er-taxid',pre.tax_id); set('er-date',pre.issued_date||erTodayISO());
+  set('er-join',pre.join); set('er-annual',pre.annual); set('er-permanent',pre.permanent); set('er-donation',pre.donation);
+  set('er-other',pre.other); set('er-otherdesc',pre.otherdesc); set('er-period',pre.period); set('er-note',pre.note);
+  // 名稱完全相符且只有一位時自動帶入會員；同名多筆不猜
+  if(pre.payer_name){
+    const hits=erMembers.filter(m=>m.name===pre.payer_name||m.company===pre.payer_name);
+    if(hits.length===1){ erCtx.member=hits[0]; set('er-member',memberLabel(hits[0])); }
+  }
+  document.getElementById('er-src').textContent=pre.srcLabel||'手動開立（現金、捐款或其他）';
+  document.getElementById('er-msg').textContent='';
+  document.getElementById('er-result').style.display='none';
+  document.getElementById('er-form').style.opacity='1';
+  const btn=document.getElementById('er-issue-btn'); btn.disabled=false; btn.style.display='';
+  sumReceipt();
+  document.getElementById('er-modal').style.display='flex';
+}
+function closeIssueReceipt(){ document.getElementById('er-modal').style.display='none'; }
+function openIssueFromPayment(id){
+  const p=(allPay||[]).find(x=>x.id===id); if(!p) return;
+  const f=splitFee(p.member_type, p.amount||0);
+  openIssueReceipt({payer_name:p.applicant_name||'', issued_date:p.paid_date||'', ...f,
+    source_table:'tada_payments', source_id:p.id, srcLabel:`來源：繳費回報（${PAY_TYPE[p.member_type]||''}，$${(p.amount||0).toLocaleString()}，匯款日 ${p.paid_date||'–'}，後5碼 ${p.last5||'–'}）`});
+}
+function openIssueFromRequest(id){
+  const r=(allRR||[]).find(x=>x.id===id); if(!r) return;
+  const a=r.amount||'';
+  const f={join:{join:a},annual:{annual:a},donation:{donation:a},join_annual:(r.amount===7000?{join:1000,annual:6000}:r.amount===22000?{join:2000,annual:20000}:{other:a,otherdesc:'入會費＋常年會費'}),other:{other:a}}[r.fee_type]||{};
+  openIssueReceipt({payer_name:r.receipt_title||r.applicant_name, tax_id:r.tax_id||'', ...f,
+    note:'補發'+(r.paid_period?'（原繳費 '+r.paid_period+'）':''),
+    source_table:'tada_receipt_requests', source_id:r.id, srcLabel:`來源：補發收據申請（${r.applicant_name}，${RR_REASON[r.reason]||''}）。請先核對繳費紀錄與金額。`});
+}
+async function issueReceipt(){
+  const msg=document.getElementById('er-msg'); msg.style.color='#ef5350';
+  const payer=document.getElementById('er-payer').value.trim();
+  const tax=document.getElementById('er-taxid').value.trim();
+  const date=document.getElementById('er-date').value;
+  const total=sumReceipt();
+  if(!payer){ msg.textContent='請填收據抬頭。'; return; }
+  if(tax && !/^\d{8}$/.test(tax)){ msg.textContent='統一編號必須是 8 碼數字。'; return; }
+  if(!date){ msg.textContent='請選收據日期。'; return; }
+  if(total<=0){ msg.textContent='合計必須大於 0。'; return; }
+  if(Number(document.getElementById('er-other').value)>0 && !document.getElementById('er-otherdesc').value.trim()){ msg.textContent='有「其他金額」時請填其他說明。'; return; }
+  const memberTyped=document.getElementById('er-member').value.trim();
+  if(memberTyped && !erCtx.member){ msg.textContent='會員欄請從清單中選一位，或清空。'; return; }
+  if(!confirm(`開立電子收據\n抬頭：${payer}\n合計：$${total.toLocaleString()}\n日期：${date}\n\n取號後內容不能修改，確定開立？`)) return;
+  const n=id=>Math.max(0,Math.round(Number(document.getElementById(id).value)||0));
+  const body={p:{payer_name:payer, payer_tax_id:tax||null, issued_date:date,
+    member_id:erCtx.member?erCtx.member.id:null, member_no:erCtx.member?erCtx.member.member_no:null,
+    amt_join:n('er-join'), amt_annual:n('er-annual'), amt_permanent:n('er-permanent'), amt_donation:n('er-donation'), amt_other:n('er-other'),
+    other_desc:document.getElementById('er-otherdesc').value.trim()||null, fee_period:document.getElementById('er-period').value.trim()||null,
+    note:document.getElementById('er-note').value.trim()||null, source_table:erCtx.source_table, source_id:erCtx.source_id}};
+  const btn=document.getElementById('er-issue-btn'); btn.disabled=true; msg.style.color=''; msg.textContent='開立中…';
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/rpc/receipt_issue`,{method:'POST',headers:SB_HEADERS,body:JSON.stringify(body)});
+    const out=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(out.message||('HTTP '+res.status));
+    const url=erUrl(out.verify_token);
+    msg.textContent='';
+    btn.style.display='none';
+    document.getElementById('er-form').style.opacity='.45';
+    const box=document.getElementById('er-result'); box.style.display='block';
+    box.innerHTML=(out.duplicate?'<b style="color:var(--gold);">這筆繳費先前已開立過收據，以下是原本那一張：</b><br>':'<b style="color:#66bb6a;">✓ 已開立</b><br>')
+      +`收據編號 <b style="font-family:monospace;font-size:15px;">${escapeHtml(out.receipt_no)}</b>　查驗碼 <b style="font-family:monospace;">${escapeHtml(String(out.verify_code).replace(/^(.{4})/,'$1-'))}</b><br>`
+      +`<a href="${url}" target="_blank" rel="noopener" style="color:var(--gold-lt);word-break:break-all;">${url}</a><br>`
+      +`<button class="btn btn-sm btn-outline" style="margin-top:6px;" onclick="navigator.clipboard.writeText('${url}').then(()=>this.textContent='✓ 已複製')">複製連結（傳給會員）</button>`;
+    if(document.getElementById('page-ereceipts').classList.contains('active')) loadEReceipts();
+  }catch(e){ btn.disabled=false; msg.style.color='#ef5350'; msg.textContent='開立失敗：'+e.message; }
+}
+
 /* ══════════ 補發收據申請 ══════════ */
 let allRR=[], rrFilter='pending';
 const RR_FEE={annual:'常年會費',join_annual:'入會費＋常年會費',join:'入會費',donation:'捐款',other:'其他'};
@@ -7067,7 +7362,8 @@ function renderReceiptReqs(){
     const note=r.admin_note?`<br><span style="font-size:11px;color:var(--gray);">${escapeHtml(r.admin_note)}</span>`:'';
     const act=r.status==='pending'
       ? `<div style="display:flex;flex-direction:column;gap:6px;">
-          <button class="btn btn-sm btn-outline" onclick="openReceiptFromReq('${r.id}')">開立收據</button>
+          <button class="btn btn-sm btn-gold" onclick="openIssueFromRequest('${r.id}')">🧾 開電子收據</button>
+          <button class="btn btn-sm btn-outline" onclick="openReceiptFromReq('${r.id}')">印紙本收據</button>
           <button class="btn btn-sm" style="background:rgba(46,125,50,0.2);color:#66bb6a;border:1px solid rgba(46,125,50,0.3);" onclick="setReceiptReq('${r.id}','done')">標記已補發</button>
           <button class="btn btn-sm" style="background:transparent;color:#ef5350;border:1px solid rgba(192,57,43,0.35);" onclick="setReceiptReq('${r.id}','rejected')">退回</button>
         </div>`
@@ -7154,7 +7450,9 @@ function renderPay(){
     const dt=p.created_at?new Date(p.created_at).toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
     const act=p.status==='pending'
       ? `<button class="btn btn-sm" style="background:rgba(46,125,50,0.2);color:#66bb6a;border:1px solid rgba(46,125,50,0.3);" onclick="confirmPay('${p.id}')">確認收款</button>`
-      : '<span style="font-size:11px;color:var(--gray);">已處理</span>';
+      : (p.status==='confirmed'
+          ? `<button class="btn btn-sm btn-outline" onclick="openIssueFromPayment('${p.id}')">🧾 開立收據</button>`
+          : '<span style="font-size:11px;color:var(--gray);">已處理</span>');
     return `<tr>
       <td data-label="會員名稱">${payerCell(p)}</td>
       <td data-label="手機" style="font-family:monospace;white-space:nowrap;">${payMobileCell(p)}</td>

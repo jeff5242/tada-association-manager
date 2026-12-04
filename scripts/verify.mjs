@@ -22,7 +22,7 @@ const SB_KEY = 'sb_publishable_08XiE2fH7iY_nlr_K4NQ4w_kJZPkjnj'
 // 後台與內部工具：不可被搜尋引擎索引
 const PRIVATE_PATHS = [
   '/tada-admin.html', '/attendance/', '/ballot/', '/scan/', '/checkin/',
-  '/vote/', '/runoff/', '/election-report/', '/print/', '/portal.html', '/docs/',
+  '/vote/', '/runoff/', '/election-report/', '/print/', '/receipt/', '/namecard/', '/portal.html', '/docs/',
 ]
 
 // 金鑰樣式：Supabase PAT、Supabase secret key、Resend key、service_role JWT（payload 含 "service_role"）
