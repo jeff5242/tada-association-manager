@@ -274,6 +274,8 @@ async function submitReq(e){
       var body = await res.text();
       throw new Error(res.status === 404 || /does not exist|schema cache/.test(body) ? '系統尚未開放這項申請，請改在 LINE 官方帳號留言' : '伺服器回應 ' + res.status);
     }
+    // 通知秘書處（Email＋LINE）；失敗不影響申請本身，後台仍看得到
+    fetch(window.TADA_SB_URL + '/functions/v1/receipt-request-notify', { method:'POST', headers: { apikey: window.TADA_SB_KEY } }).catch(function(){});
     $('form-view').hidden = true;
     $('done-view').hidden = false;
     window.scrollTo({ top: 0 });

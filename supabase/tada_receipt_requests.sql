@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS tada_receipt_requests (
   )
 );
 
+-- 通知秘書處的時間（Edge Function receipt-request-notify 寄出 Email／LINE 後寫入；NULL＝尚未通知）
+ALTER TABLE tada_receipt_requests ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS tada_receipt_requests_status_idx ON tada_receipt_requests (status, created_at DESC);
 
 ALTER TABLE tada_receipt_requests ENABLE ROW LEVEL SECURITY;
@@ -43,7 +46,7 @@ ALTER TABLE tada_receipt_requests ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS receipt_req_public_insert ON tada_receipt_requests;
 CREATE POLICY receipt_req_public_insert ON tada_receipt_requests
   FOR INSERT TO anon, authenticated
-  WITH CHECK (status = 'pending' AND admin_note IS NULL AND handled_at IS NULL);
+  WITH CHECK (status = 'pending' AND admin_note IS NULL AND handled_at IS NULL AND notified_at IS NULL);
 
 -- 管理者：全權
 DROP POLICY IF EXISTS receipt_req_admin_all ON tada_receipt_requests;
