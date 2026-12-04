@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="google" content="notranslate">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>名片產生器（舊版）｜TADA 會務後台</title>
+<script src="../assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{
+  /* 名片本體固定色（印刷用，不隨深淺色切換） */
+  --forest:#1a3320; --ink:#0d1a0f; --gold:#c4922a; --gold-lt:#e8b84b;
+  --paper:#fbf8f0; --rule:#d9ccb0; --muted:#5f6b61;
+  /* 操作介面 */
+  --page:#eceae3; --panel:#ffffff; --panel-ink:#1d261f; --panel-muted:#5f6b61; --panel-line:#d7d3c8; --btn:#1a3320; --btn-ink:#ffffff;
+  --sans:'Noto Sans TC',"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--page:#121712;--panel:#1b221c;--panel-ink:#e9ece6;--panel-muted:#9aa69c;--panel-line:#2d382f;--btn:#c4922a;--btn-ink:#121712}}
+:root[data-theme="dark"]{--page:#121712;--panel:#1b221c;--panel-ink:#e9ece6;--panel-muted:#9aa69c;--panel-line:#2d382f;--btn:#c4922a;--btn-ink:#121712}
+
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--page);color:var(--panel-ink);font-family:var(--sans);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* ---------- 操作畫面 ---------- */
+.screen{max-width:1080px;margin:0 auto;padding:28px 16px 64px;display:grid;gap:24px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.head h1{font-size:22px;font-weight:700;letter-spacing:.02em}
+.head p{margin-top:6px;font-size:14px;color:var(--panel-muted);line-height:1.7;max-width:62ch}
+.head a{font-size:13px;color:var(--panel-muted)}
+.editor{background:var(--panel);border:1px solid var(--panel-line);border-radius:10px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 16px}
+.editor label{display:grid;gap:4px;font-size:12px;color:var(--panel-muted);letter-spacing:.06em}
+.editor input{font:inherit;font-size:15px;color:var(--panel-ink);background:transparent;border:1px solid var(--panel-line);border-radius:6px;padding:8px 10px;min-width:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.actions button{font:inherit;font-size:14px;font-weight:700;border-radius:6px;padding:9px 14px;cursor:pointer;border:1px solid var(--btn);background:transparent;color:var(--panel-ink)}
+.actions button.primary{background:var(--btn);color:var(--btn-ink)}
+.actions button:disabled{opacity:.5;cursor:progress}
+input:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.status{font-size:13px;color:var(--panel-muted);min-height:1.4em}
+.faces{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:24px}
+.face-wrap{display:grid;gap:8px}
+.face-wrap .cap{font-size:12px;letter-spacing:.12em;color:var(--panel-muted)}
+.stage{position:relative;width:100%;aspect-ratio:96/60;container-type:inline-size;filter:drop-shadow(0 10px 24px rgba(13,26,15,.18))}
+.stage .card{position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(calc(100cqw / 96mm))}
+.stage::after{content:"";position:absolute;left:3.125%;top:5%;right:3.125%;bottom:5%;border:1px dashed rgba(196,146,42,.75);pointer-events:none}
+.note{font-size:13px;color:var(--panel-muted);line-height:1.8}
+.note b{color:var(--panel-ink)}
+
+/* ---------- 名片本體：96×60mm（含每邊 3mm 出血），成品 90×54mm ---------- */
+.card{width:96mm;height:60mm;position:relative;overflow:hidden;color:var(--ink);font-family:var(--sans)}
+.safe{position:absolute;left:7mm;top:7mm;right:7mm;bottom:6.5mm}
+.front{background:var(--paper)}
+.front .comb{position:absolute;right:-4mm;bottom:-6mm;width:42mm;height:42mm}
+.front .logo{position:absolute;left:0;top:0;width:52mm;max-height:12mm;object-fit:contain;object-position:left top}
+.front .who{position:absolute;left:0;top:13mm}
+.front .name{display:flex;align-items:baseline;gap:2.4mm}
+.front .name b{font-size:15.5pt;font-weight:700;letter-spacing:.18em;color:var(--forest);line-height:1}
+.front .name span{font-size:7.5pt;font-weight:500;color:var(--gold);letter-spacing:.08em}
+.front .en{margin-top:1.4mm;font-size:6.4pt;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;min-height:1em}
+.front .contacts{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:auto auto auto 1fr;column-gap:2.2mm;row-gap:1mm;font-size:6.3pt;line-height:1.25;padding-top:2.2mm;border-top:.25mm solid var(--rule)}
+.front .contacts dd:nth-of-type(odd){margin-right:2.6mm}
+.front .contacts .full{grid-column:2 / -1}
+.front .contacts dt{color:var(--gold);font-weight:700;letter-spacing:.1em}
+.front .contacts dd{color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.front .contacts .addr{letter-spacing:0}
+/* 經典白底（沿用舊版名片版面） */
+.classic{background:#fff;color:#4b4b4b}
+.classic .logo{position:absolute;left:0;top:-.5mm;width:48mm;height:auto}
+.classic .who{position:absolute;left:12mm;top:11.6mm;display:grid;grid-template-columns:auto auto;column-gap:7mm;align-items:end}
+.classic .title{grid-column:1 / -1;font-size:7.5pt;font-weight:700;letter-spacing:.3em;margin-bottom:.6mm}
+.classic .name{font-size:15.5pt;font-weight:700;letter-spacing:.22em;line-height:1;color:#3f3f3f}
+.classic .mobile{font-size:12pt;font-weight:500;letter-spacing:.04em;line-height:1;font-variant-numeric:tabular-nums}
+.classic .en{grid-column:1 / -1;margin-top:.8mm;font-size:5.6pt;letter-spacing:.14em;text-transform:uppercase;color:#7a7a7a}
+.classic .rule{position:absolute;left:0;right:0;top:27.6mm;border-top:.3mm dashed #8a8a8a}
+.classic .info{position:absolute;left:0;right:0;top:29.4mm;display:grid;grid-template-columns:1.05fr 1fr;column-gap:3mm;font-size:6.1pt;line-height:1.5;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.classic .info .addr{display:grid;grid-template-columns:auto 1fr}
+.classic .pill{margin-top:1mm;display:flex;align-items:center;gap:1.6mm;border:.45mm solid #06c755;border-radius:5mm;padding:0 2.2mm 0 0;height:5.6mm;font-size:6.2pt;font-weight:700;color:#3d3d3d;letter-spacing:.04em;white-space:nowrap}
+.classic .pill i{display:grid;place-items:center;width:6.4mm;height:6.4mm;margin-left:-.6mm;border-radius:50%;background:#06c755;color:#fff;font-style:normal;font-weight:700;font-size:4.6pt;letter-spacing:.02em;font-family:Arial,sans-serif}
+.ver{display:inline-flex;border:1px solid var(--panel-line);border-radius:999px;overflow:hidden;margin-top:10px}
+.ver a{padding:6px 14px;font-size:13px;color:var(--panel-muted);text-decoration:none}
+.ver a[aria-current]{background:var(--panel);color:var(--panel-ink);font-weight:700;box-shadow:inset 0 0 0 1px #c4922a}
+.ver a:focus-visible{outline:2px solid #c4922a;outline-offset:-2px}
+.style-pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--panel-muted)}
+.style-pick label{display:flex;align-items:center;gap:6px;border:1px solid var(--panel-line);border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--panel-ink);background:var(--panel)}
+.style-pick input{accent-color:#c4922a}
+.style-pick label:has(input:checked){border-color:#c4922a;box-shadow:0 0 0 1px #c4922a inset}
+.back{background:var(--forest);color:var(--paper)}
+.back .comb{position:absolute;inset:0;width:100%;height:100%}
+.back .mascot{position:absolute;left:5.5mm;top:7mm;width:36mm;height:41.5mm;object-fit:contain;filter:drop-shadow(0 .8mm 1.6mm rgba(0,0,0,.35))}
+.back .join{position:absolute;right:7mm;top:7mm;bottom:6.5mm;width:38mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.back .join h2{font-size:10.5pt;font-weight:700;letter-spacing:.24em;color:var(--gold-lt);line-height:1}
+.back .join .sub{margin-top:1.3mm;font-size:5.6pt;letter-spacing:.12em;opacity:.85}
+.back .qr{margin-top:2.4mm;width:23mm;height:23mm;padding:1.8mm;background:#fff;border-radius:1.2mm}
+.back .qr img{display:block;width:100%;height:100%}
+.back .url{margin-top:1.8mm;font-size:6.2pt;letter-spacing:.08em}
+.back .tag{position:absolute;left:7mm;bottom:5.2mm;font-size:5.4pt;letter-spacing:.16em;color:var(--gold-lt)}
+
+@page{size:96mm 60mm;margin:0}
+@media print{
+  body{background:none}
+  .head,.editor,.style-pick,.actions,.status,.note,.face-wrap .cap{display:none}
+  .screen,.faces,.face-wrap{display:block;max-width:none;padding:0}
+  .stage{width:96mm;height:60mm;aspect-ratio:auto;filter:none;break-after:page}
+  .stage::after{display:none}
+  .stage .card{transform:none}
+}
+</style>
+</head>
+<body>
+<main class="screen" id="app" hidden>
+  <header class="head">
+    <div>
+      <h1>名片產生器（舊版）</h1>
+      <p>成品 90 × 54 mm。輸入姓名、職稱、手機後，可以下載電子名片圖檔，或存成含出血的 PDF 交給印刷廠。虛線是裁切線。</p>
+      <nav class="ver" aria-label="名片版本"><a href="/namecard/">新版</a><a href="/namecard/classic.html" aria-current="page">舊版</a></nav>
+    </div>
+    <a href="/tada-admin.html">← 回會務後台</a>
+  </header>
+
+  <form class="editor" id="form" onsubmit="return false">
+    <label>姓名<input id="f-name" maxlength="12" autocomplete="off"></label>
+    <label>職稱<input id="f-title" maxlength="16" autocomplete="off"></label>
+    <label>英文姓名<input id="f-en" maxlength="32" autocomplete="off"></label>
+    <label>手機<input id="f-mobile" maxlength="20" inputmode="tel" autocomplete="off"></label>
+  </form>
+
+  <div class="style-pick" role="radiogroup" aria-label="名片樣式">
+    <span>正面樣式</span>
+    <label><input type="radio" name="style" value="gold" checked>金綠蜂巢</label>
+    <label><input type="radio" name="style" value="classic">經典白底</label>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="primary" id="btn-front">下載電子名片（正面 PNG）</button>
+    <button type="button" id="btn-back">下載背面 PNG</button>
+    <button type="button" id="btn-print">列印／存成 PDF（印刷用）</button>
+  </div>
+  <div class="status" id="status" role="status"></div>
+
+  <section class="faces">
+    <div class="face-wrap" id="wrap-gold">
+      <div class="cap">正面（金綠蜂巢）</div>
+      <div class="stage">
+        <article class="card front" id="card-front" aria-label="名片正面">
+          <svg class="comb" id="comb-front" viewBox="0 0 120 120" aria-hidden="true"></svg>
+          <div class="safe">
+            <img class="logo" src="/assets/namecard/logo.png" alt="台灣科技農企業發展協會 TADA">
+            <div class="who">
+              <div class="name"><b data-bind="name"></b><span data-bind="title"></span></div>
+              <div class="en" data-bind="en"></div>
+            </div>
+            <dl class="contacts">
+              <dt>手機</dt><dd data-bind="mobile"></dd><dt>統編</dt><dd>26389408</dd>
+              <dt>網站</dt><dd>tada-ai.org.tw</dd><dt>LINE</dt><dd>@tada-ai</dd>
+              <dt>信箱</dt><dd class="full">service@tada-ai.org.tw</dd>
+              <dt>地址</dt><dd class="addr full">407 臺中市西屯區臺灣大道二段 855 號 9 樓之 3</dd>
+            </dl>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="face-wrap" id="wrap-classic" hidden>
+      <div class="cap">正面（經典白底）</div>
+      <div class="stage">
+        <article class="card classic" id="card-classic" aria-label="名片正面（經典白底）">
+          <div class="safe">
+            <img class="logo" src="/assets/namecard/logo.png" alt="台灣科技農企業發展協會 TADA">
+            <div class="who">
+              <div class="title" data-bind="title"></div>
+              <div class="name" data-bind="name"></div>
+              <div class="mobile" data-bind="mobile"></div>
+              <div class="en" data-bind="en"></div>
+            </div>
+            <div class="rule"></div>
+            <div class="info">
+              <div>
+                <div>統編：26389408</div>
+                <div>信箱：service@tada-ai.org.tw</div>
+                <div>網站：tada-ai.org.tw</div>
+              </div>
+              <div>
+                <div class="addr"><span>會址：</span><span>407 臺中市西屯區臺灣大道<br>二段 855 號 9 樓之 3</span></div>
+                <div class="pill"><i>LINE</i>@tada-ai　加入官方帳號</div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="face-wrap">
+      <div class="cap">背面</div>
+      <div class="stage">
+        <article class="card back" id="card-back" aria-label="名片背面">
+          <svg class="comb" id="comb-back" viewBox="0 0 96 60" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+          <img class="mascot" src="/assets/namecard/mascot.png" alt="TADA 吉祥物小秘鋒">
+          <div class="join">
+            <h2>加入 TADA</h2>
+            <div class="sub">科技 × 農業 × AI 的產業夥伴</div>
+            <div class="qr"><img src="/assets/namecard/qr-join.svg" alt="加入 TADA 的 QR Code：tada-ai.org.tw/join"></div>
+            <div class="url">tada-ai.org.tw/join</div>
+          </div>
+          <div class="tag">小秘鋒｜大家的秘書，AI 先鋒</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <p class="note"><b>給印刷廠：</b>建議 300 磅以上象牙卡或雪銅卡，雙面彩色。背面深綠色 #1A3320，金色 #C4922A／#E8B84B。PDF 頁面 96 × 60 mm（每邊含 3 mm 出血），請裁成 90 × 54 mm。</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var FIELDS = ['name', 'title', 'en', 'mobile'];
+  var DEFAULTS = { name: '王小明', title: '理事', en: 'Wang Hsiao-Ming', mobile: '0912-345-678' };
+  var STORE_KEY = 'tada_namecard_fields';
+  var STYLE_KEY = 'tada_namecard_style';
+  var MM_PX = 96 / 25.4;               // CSS px per mm
+  var BLEED_MM = 3;
+  var EXPORT_WIDTH_PX = 1800;           // 電子名片輸出寬度（90mm ≈ 508 dpi）
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  // ---------- 蜂巢底紋 ----------
+  function hexPoints(cx, cy, r) {
+    var pts = [];
+    for (var a = -90; a < 270; a += 60) {
+      var rad = a * Math.PI / 180;
+      pts.push((cx + r * Math.cos(rad)).toFixed(2) + ',' + (cy + r * Math.sin(rad)).toFixed(2));
+    }
+    return pts.join(' ');
+  }
+  function drawComb(svg, w, h, r, styleAt) {
+    var dx = Math.sqrt(3) * r, dy = 1.5 * r;
+    for (var row = -1; row < h / dy + 2; row++) {
+      for (var col = -1; col < w / dx + 2; col++) {
+        var cx = col * dx + (row % 2 ? dx / 2 : 0), cy = row * dy;
+        var s = styleAt(cx, cy);
+        if (!s) continue;
+        var p = document.createElementNS(SVG_NS, 'polygon');
+        p.setAttribute('points', hexPoints(cx, cy, r * 0.94));
+        Object.keys(s).forEach(function (k) { p.setAttribute(k, s[k]); });
+        svg.appendChild(p);
+      }
+    }
+  }
+  drawComb(document.getElementById('comb-front'), 120, 120, 9, function (cx, cy) {
+    var d = Math.hypot(120 - cx, 120 - cy);       // 從右下角往左上淡出
+    if (d > 118) return null;
+    var a = Math.pow(Math.max(0, 1 - d / 118), 1.4);
+    var filled = (Math.round(cx) + Math.round(cy)) % 3 === 0 && a > 0.35;
+    return { stroke: '#c4922a', 'stroke-width': '1.1', 'stroke-opacity': (a * 0.9).toFixed(3),
+             fill: filled ? '#c4922a' : 'none', 'fill-opacity': (a * 0.35).toFixed(3) };
+  });
+  drawComb(document.getElementById('comb-back'), 96, 60, 4.2, function (cx) {
+    return { fill: 'none', stroke: '#e8b84b', 'stroke-width': '0.22', 'stroke-opacity': (0.10 + 0.10 * cx / 96).toFixed(3) };
+  });
+
+  // ---------- 欄位 ----------
+  function loadSaved() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null') || {}; } catch (e) { return {}; }
+  }
+  function save(values) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(values)); } catch (e) { /* 私密視窗存不了，不影響產生 */ }
+  }
+  function currentValues() {
+    var v = {};
+    FIELDS.forEach(function (k) { v[k] = document.getElementById('f-' + k).value.trim(); });
+    return v;
+  }
+  function render() {
+    var v = currentValues();
+    FIELDS.forEach(function (k) {
+      document.querySelectorAll('[data-bind="' + k + '"]').forEach(function (el) { el.textContent = v[k]; });
+    });
+    save(v);
+  }
+  var saved = loadSaved();
+  FIELDS.forEach(function (k) {
+    var input = document.getElementById('f-' + k);
+    input.value = saved[k] != null ? saved[k] : DEFAULTS[k];
+    input.addEventListener('input', render);
+  });
+  render();
+
+  // ---------- 正面樣式 ----------
+  function currentStyle() {
+    var r = document.querySelector('input[name="style"]:checked');
+    return r ? r.value : 'gold';
+  }
+  function applyStyle() {
+    var st = currentStyle();
+    document.getElementById('wrap-gold').hidden = st !== 'gold';
+    document.getElementById('wrap-classic').hidden = st !== 'classic';
+    try { localStorage.setItem(STYLE_KEY, st); } catch (e) { /* 存不了不影響 */ }
+  }
+  var savedStyle = null;
+  try { savedStyle = localStorage.getItem(STYLE_KEY); } catch (e) { /* 私密視窗 */ }
+  var savedRadio = savedStyle && document.querySelector('input[name="style"][value="' + savedStyle + '"]');
+  if (savedRadio) savedRadio.checked = true;
+  document.querySelectorAll('input[name="style"]').forEach(function (r) { r.addEventListener('change', applyStyle); });
+  applyStyle();
+  function frontCardId() { return currentStyle() === 'classic' ? 'card-classic' : 'card-front'; }
+
+  // ---------- 匯出 PNG ----------
+  var statusEl = document.getElementById('status');
+  function setStatus(msg) { statusEl.textContent = msg; }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  }
+  // 只抓名片上用到的字（Google Fonts text= 子集），避免把整套中文字型塞進圖檔
+  async function fontCssFor(text) {
+    var url = 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&text=' + encodeURIComponent(text);
+    var res = await fetch(url);
+    if (!res.ok) throw new Error('字型下載失敗（HTTP ' + res.status + '）');
+    var css = await res.text();
+    var urls = Array.from(new Set((css.match(/url\((https:[^)]+)\)/g) || []).map(function (m) { return m.slice(4, -1); })));
+    for (var i = 0; i < urls.length; i++) {
+      var f = await fetch(urls[i]);
+      if (!f.ok) throw new Error('字型檔下載失敗（HTTP ' + f.status + '）');
+      css = css.split(urls[i]).join(await blobToDataUrl(await f.blob()));
+    }
+    return css;
+  }
+
+  async function exportPng(cardEl, filename) {
+    var cardW = 96 * MM_PX, cardH = 60 * MM_PX, bleed = BLEED_MM * MM_PX;
+    var ratio = EXPORT_WIDTH_PX / (cardW - 2 * bleed);
+    await document.fonts.ready;
+    var fontCss = await fontCssFor(cardEl.textContent.replace(/\s+/g, '') + ' ');
+    var full = await htmlToImage.toCanvas(cardEl, {
+      width: cardW, height: cardH, pixelRatio: ratio, fontEmbedCSS: fontCss,
+      style: { transform: 'none', left: '0', top: '0' },
+    });
+    // 切掉出血，只留 90×54mm 成品範圍
+    var out = document.createElement('canvas');
+    out.width = Math.round((cardW - 2 * bleed) * ratio);
+    out.height = Math.round((cardH - 2 * bleed) * ratio);
+    out.getContext('2d').drawImage(full, -Math.round(bleed * ratio), -Math.round(bleed * ratio));
+    var a = document.createElement('a');
+    a.download = filename;
+    a.href = out.toDataURL('image/png');
+    a.click();
+  }
+
+  function fileBase() {
+    var v = currentValues();
+    return 'TADA名片_' + (v.name || '未命名').replace(/[\\/:*?"<>|\s]/g, '');
+  }
+  function bindExport(btnId, cardIdOf, suffix) {
+    var btn = document.getElementById(btnId);
+    btn.addEventListener('click', async function () {
+      var cardId = cardIdOf();
+      if (typeof htmlToImage === 'undefined') { setStatus('圖檔元件沒有載入，請重新整理頁面後再試。'); return; }
+      btn.disabled = true;
+      setStatus('正在產生圖檔…');
+      try {
+        await exportPng(document.getElementById(cardId), fileBase() + suffix + '.png');
+        setStatus('已下載：' + fileBase() + suffix + '.png');
+      } catch (e) {
+        setStatus('產生失敗：' + e.message + '。可以改用「列印／存成 PDF」。');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+  bindExport('btn-front', frontCardId, '_正面');
+  bindExport('btn-back', function () { return 'card-back'; }, '_背面');
+  document.getElementById('btn-print').addEventListener('click', function () { window.print(); });
+
+  TadaAuth.gate({ need: 'staff', title: 'TADA 名片產生器' }).then(function () {
+    document.getElementById('app').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>
