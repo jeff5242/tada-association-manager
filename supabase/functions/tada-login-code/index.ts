@@ -95,6 +95,15 @@ function mailHtml(code: string): string {
 </div>`;
 }
 
+// Gmail threads mails with identical subjects and shows the oldest first, so an
+// expired code ends up on top. A per-send timestamp keeps each mail separate.
+function taipeiTime(): string {
+  return new Intl.DateTimeFormat('zh-TW', {
+    timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date());
+}
+
 async function sendMail(email: string, code: string): Promise<void> {
   if (!RESEND_KEY) throw new Error('RESEND_API_KEY missing');
   const r = await fetch('https://api.resend.com/emails', {
@@ -103,7 +112,7 @@ async function sendMail(email: string, code: string): Promise<void> {
     body: JSON.stringify({
       from: FROM,
       to: [email],
-      subject: 'TADA 會務後台登入驗證碼',
+      subject: `TADA 會務後台登入驗證碼（${taipeiTime()}）`,
       html: mailHtml(code),
       text: `TADA 會務後台登入驗證碼：${code}\n\n請回到登入畫面輸入這 8 位數字，1 小時內有效，只能用一次。\n不是你本人要登入的話，請忽略這封信。`,
     }),
