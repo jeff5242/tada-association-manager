@@ -119,15 +119,34 @@
   }
 
   /**
-   * 寄一次性登入連結到信箱（Supabase magic link）。點信裡的連結會帶權杖回到本頁，
-   * 由 consumeRedirect() 收下。是否有權限仍由 tada_staff 決定，所以允許自動建帳號。
+   * 寄登入驗證碼到信箱。
+   * 本 Supabase 專案與 HiMitsu 共用 Auth，內建信件是「HiMitsu 登入驗證碼」，所以先走
+   * edge function tada-login-code，由 service@tada-ai.org.tw 寄出 TADA 版本的信
+   * （只寄給 tada_staff 名單內的人）。函式掛掉時才退回內建寄信，確保仍能登入。
    */
   async function sendLoginLink(email) {
+    var addr = String(email).trim().toLowerCase();
+    var r = null;
+    try {
+      r = await fetch(SB_URL + '/functions/v1/tada-login-code', {
+        method: 'POST',
+        headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: addr }),
+      });
+    } catch (e) { r = null; }
+    if (r && r.ok) return;
+    if (r && r.status === 429) throw new Error('寄送太頻繁，請等 1 分鐘後再試');
+    if (r && r.status === 400) throw new Error('Email 格式不正確');
+    return sendBuiltinOtp(addr);
+  }
+
+  /** 內建寄信（寄件者是 HiMitsu）。只在 tada-login-code 無法使用時當備援。 */
+  async function sendBuiltinOtp(addr) {
     var back = location.origin + location.pathname + location.search;
     var r = await fetch(SB_URL + '/auth/v1/otp?redirect_to=' + encodeURIComponent(back), {
       method: 'POST',
       headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: String(email).trim().toLowerCase(), create_user: true }),
+      body: JSON.stringify({ email: addr, create_user: true }),
     });
     if (r.ok) return;
     var data = await r.json().catch(function () { return {}; });
@@ -228,14 +247,14 @@
           });
       } } }, [email, pw, el('button', { class: 'pri', type: 'submit', text: '登入' })]);
       var linkEmail = el('input', { type: 'email', autocomplete: 'email', placeholder: '你的 Email（Gmail 也可以）', required: '' });
-      var linkBtn = el('button', { class: 'pri', type: 'submit', text: '寄登入連結到我的信箱' });
+      var linkBtn = el('button', { class: 'pri', type: 'submit', text: '寄驗證碼到我的信箱' });
       var linkForm = el('form', { on: { submit: function (e) {
         e.preventDefault();
         linkBtn.disabled = true;
         err.textContent = '寄送中…';
         sendLoginLink(linkEmail.value)
           .then(function () {
-            err.textContent = '已寄出。請到 ' + linkEmail.value.trim() + ' 收信：信裡是連結就直接點；是數字驗證碼就輸入下方欄位。沒看到時，請查垃圾郵件匣。';
+            err.textContent = '已寄出。請到 ' + linkEmail.value.trim() + ' 收「TADA 會務後台登入驗證碼」，把 8 位數驗證碼輸入下方欄位。沒看到時，請查垃圾郵件匣。沒開通的 Email 不會收到信。';
             codeForm.hidden = false;
             codeInput.focus();
           })
@@ -255,7 +274,7 @@
       codeForm.hidden = true;
       box = el('div', { class: 'box' }, [
         el('h1', { text: opts.title }),
-        el('p', { text: '請用已開通的帳號登入。輸入 Email，系統會寄一封登入連結給你，不必設密碼。' }),
+        el('p', { text: '請用已開通的帳號登入。輸入 Email，系統會寄一組驗證碼給你，不必設密碼。' }),
         linkForm,
         codeForm,
         err,
