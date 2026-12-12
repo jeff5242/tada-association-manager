@@ -13,6 +13,16 @@
  * 用法：
  *   node scripts/lookup-tax-id.mjs              # 只查，產出 /tmp/tada-taxid.csv
  *   node scripts/lookup-tax-id.mjs --apply      # 把 exact 的寫回 tada_members.tax_id
+ *
+ * 產業分群模式（--business，唯讀，不寫資料庫）：
+ *   用已有的 8 碼統編抓「經濟部所營事業」與「財政部稅籍行業」，
+ *   依農業部科技農企業計畫的申請資格，把公司分成三群：
+ *     A  可申請（從事農業相關活動：生產、加工、資材、農產通路）
+ *     B  可當輔導單位（資訊、軟體、管理顧問、研發服務）
+ *     C  不適用（其他產業、已解散歇業）
+ *   另有 ?（登記資料查不到或訊號互相衝突）要人工判斷。
+ *   node scripts/lookup-tax-id.mjs --business [--members members.json] [--out industry.csv]
+ *   --members 可改吃 `supabase db query --linked -o json` 匯出的名冊，免設 service role key。
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -118,8 +128,196 @@ function personMatch(it, memberName) {
   return names.some((f) => String(f ?? '').replace(/\s+/g, '').includes(n))
 }
 
+// ───────────────────────── 產業分群（--business） ─────────────────────────
+
+const SHOW_API = 'https://company.g0v.ronny.tw/api/show/'
+const BUSINESS_OUT = '/tmp/tada-industry.csv'
+
+/**
+ * 農業相關：計畫須知的「農業科技」涵蓋生產、設備資材、檢驗檢測、食品加工、美容保健、
+ * 生物技術等，供應鏈下游的通路也在申請表的勾選範圍內，所以食品批發零售一併算進來。
+ */
+const AGRI_RE = /農|畜|牧|禽|飼|雞|豬|養殖|水產|漁|林業|造林|種苗|園藝|花卉|切花|盆栽|栽培|菇|茶|稻|穀|糧|米|蔬|果|食品|食用|肥料|整地|播種|收穫|肉|蛋|乳|屠宰|罐頭|醃漬|烘焙|糖|醬|調味|油脂|製粉|碾|飲料|酒|蜂|生物技術|動物用藥|獸醫/
+/** 經濟部代碼：A 農林漁牧、C1 食品、C201 飼料、C8011 肥料、F101/F201 農畜水產品批發零售 */
+const AGRI_CODE_RE = /^(A\d|C1\d|C201|C80111|F101|F201|F102|F203|IG01)/
+/** 可當輔導單位的服務業 */
+const TECH_RE = /資訊|軟體|電腦|程式設計|系統規劃|系統整合|資料處理|管理顧問|企業管理|研究發展|市場研究|廣告|數位|網際網路|雲端/
+/** 名稱就看得出農業屬性的（登記資料只有 ZZ99999 這種空泛項目時的退路） */
+const AGRI_NAME_RE = /農|牧場|茶|漁|水產|菇|果|蔬|米|花卉|園藝|蜂|養殖|生技|食品|合作社|種苗|畜/
+const NOT_ACTIVE_RE = /解散|廢止|撤銷|歇業|停業|撤回/
+/** 申請資格只限公司、商號、合作社；這些組織型態不能當申請單位 */
+const NOT_ELIGIBLE_ORG_RE = /財團法人|社團法人|協會|學會|大學|學院|學校|基金會/
+/** 農會、產銷班不在須知列舉的組織型態裡，要先問中衛 */
+const ASK_ORG_RE = /農會|產銷班/
+
+async function fetchCompany(taxId) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const res = await fetch(SHOW_API + taxId, { signal: AbortSignal.timeout(20000) })
+      if (res.status === 429) { await sleep(2000 * (attempt + 1)); continue }
+      if (res.status === 404) return { data: null }
+      if (!res.ok) return { error: `HTTP ${res.status}` }
+
+      const body = await res.json()
+      const data = body?.data
+      return { data: data && Object.keys(data).length ? data : null }
+    } catch (error) {
+      if (attempt === 2) return { error: error.message }
+      await sleep(1000 * (attempt + 1))
+    }
+  }
+
+  return { error: '重試耗盡' }
+}
+
+/** 所營事業資料是 [[代碼, 名稱], …]；商號的營業項目有時是字串 */
+function moeaItems(d) {
+  const raw = d['所營事業資料'] ?? d['營業項目'] ?? []
+  if (typeof raw === 'string') {
+    return raw.split(/[\n、,，]/).map((t) => t.trim()).filter(Boolean).map((name) => ({ code: '', name }))
+  }
+  if (!Array.isArray(raw)) return []
+
+  return raw
+    .map((it) => (Array.isArray(it) ? { code: String(it[0] ?? '').trim(), name: String(it[1] ?? '').trim() } : null))
+    .filter((it) => it && it.code && it.code !== 'ZZ99999')   // ZZ99999 = 「法令非禁止之業務」，沒有資訊量
+}
+
+const taxItems = (d) => (Array.isArray(d['財政部']?.['行業']) ? d['財政部']['行業'] : [])
+  .map((it) => ({ code: String(it[0] ?? ''), name: String(it[1] ?? '') }))
+
+const firstLine = (v) => String(v ?? '').split(/\r?\n/)[0].trim()
+
+/**
+ * 分群。財政部稅籍行業是公司實際報稅的行業，權重最高；
+ * 經濟部所營事業常常登記一長串（台積電也登記了肥料製造），只當輔助。
+ */
+function classify(d, companyName) {
+  if (NOT_ELIGIBLE_ORG_RE.test(companyName)) {
+    return { group: 'C', basis: '組織型態不是公司、商號或合作社，不能當申請單位' }
+  }
+  if (ASK_ORG_RE.test(companyName)) {
+    return { group: '?', basis: '農會或產銷班不在須知列舉的組織型態（公司、商號、合作社）裡，要向中衛確認能否申請' }
+  }
+  if (!d) {
+    return AGRI_NAME_RE.test(companyName)
+      ? { group: '?', basis: '登記資料查不到；名稱看起來是農業單位（農會、合作社或產銷班要確認是否依法登記）' }
+      : { group: '?', basis: '登記資料查不到' }
+  }
+
+  const status = firstLine(d['登記現況'] ?? d['公司狀況'] ?? d['商業狀況'])
+  if (NOT_ACTIVE_RE.test(status)) return { group: 'C', basis: `登記現況：${status}` }
+
+  const tax = taxItems(d)
+  const moea = moeaItems(d)
+  const taxAgri = tax.filter((t) => AGRI_RE.test(t.name))
+  const taxTech = tax.filter((t) => TECH_RE.test(t.name))
+  const moeaAgri = moea.filter((m) => AGRI_CODE_RE.test(m.code) || AGRI_RE.test(m.name))
+  const moeaTech = moea.filter((m) => TECH_RE.test(m.name))
+  const nameAgri = AGRI_NAME_RE.test(companyName)
+  const names = (arr) => arr.slice(0, 3).map((x) => x.name).join('、')
+
+  if (taxAgri.length && !taxTech.length) return { group: 'A', basis: `稅籍行業：${names(taxAgri)}` }
+  if (taxTech.length && !taxAgri.length) {
+    return moeaAgri.length || nameAgri
+      ? { group: '?', basis: `稅籍是 ${names(taxTech)}，但登記或名稱有農業項目：${names(moeaAgri) || companyName}` }
+      : { group: 'B', basis: `稅籍行業：${names(taxTech)}` }
+  }
+  if (taxAgri.length && taxTech.length) return { group: '?', basis: `稅籍同時有農業（${names(taxAgri)}）與資訊顧問（${names(taxTech)}）` }
+
+  // 稅籍沒有訊號（沒資料或是其他行業）
+  if (tax.length) {
+    return moeaAgri.length >= 2 || nameAgri
+      ? { group: '?', basis: `稅籍是 ${names(tax)}，但登記或名稱有農業項目：${names(moeaAgri) || companyName}` }
+      : { group: 'C', basis: `稅籍行業：${names(tax)}` }
+  }
+  if (moeaAgri.length && !moeaTech.length) return { group: 'A', basis: `所營事業：${names(moeaAgri)}（無稅籍資料）` }
+  if (moeaTech.length && !moeaAgri.length) return { group: 'B', basis: `所營事業：${names(moeaTech)}（無稅籍資料）` }
+  if (nameAgri) return { group: '?', basis: '只有公司名稱看得出農業屬性，登記項目沒有訊號' }
+
+  return { group: 'C', basis: moea.length ? `所營事業：${names(moea)}` : '登記項目只有「法令非禁止之業務」' }
+}
+
+function argValue(flag) {
+  const i = process.argv.indexOf(flag)
+  return i >= 0 ? process.argv[i + 1] : undefined
+}
+
+async function loadMembers() {
+  const file = argValue('--members')
+  if (file) return JSON.parse(readFileSync(file, 'utf8'))
+
+  const res = await fetch(
+    `${SB_URL}/rest/v1/tada_members?select=id,member_no,member_type,name,company,title,tax_id,status,hidden&order=member_no.asc`,
+    { headers: sbHeaders },
+  )
+  if (!res.ok) throw new Error(`讀取名冊失敗 HTTP ${res.status}`)
+
+  return res.json()
+}
+
+async function runBusiness() {
+  const out = argValue('--out') ?? BUSINESS_OUT
+  const all = await loadMembers()
+  const active = all.filter((m) => !m.hidden && !/退會|退出|停權|註銷/.test(String(m.status ?? '')))
+
+  const byTax = new Map()
+  for (const m of active) {
+    const tax = digits(m.tax_id)
+    if (tax.length !== 8) continue
+    byTax.set(tax, [...(byTax.get(tax) ?? []), m])
+  }
+  const noTax = active.filter((m) => digits(m.tax_id).length !== 8)
+
+  console.log(`在籍 ${active.length} 筆，有 8 碼統編 ${active.length - noTax.length} 筆，共 ${byTax.size} 家公司`)
+  console.log(`開始抓登記資料（每筆間隔 ${DELAY_MS}ms）…\n`)
+
+  const rows = []
+  for (const [tax, members] of byTax) {
+    const r = await fetchCompany(tax)
+    await sleep(DELAY_MS)
+    const d = r.data
+    const registered = d ? entryName(d) || d['財政部']?.['營業人名稱'] || '' : ''
+    const company = registered || String(members[0].company ?? '').trim()
+    const { group, basis } = r.error ? { group: '?', basis: `查詢失敗：${r.error}` } : classify(d, company)
+    rows.push({
+      group, basis, tax, company,
+      status: d ? firstLine(d['登記現況'] ?? d['公司狀況'] ?? d['商業狀況']) : '',
+      taxIndustry: d ? taxItems(d).map((t) => t.name).join('、') : '',
+      moea: d ? moeaItems(d).slice(0, 8).map((m) => m.name).join('、') : '',
+      members: members.map((m) => {
+        const role = d && personMatch(d, m.name) ? '負責人/董監事/經理人' : (m.title || '員工或未確認')
+        return `${m.member_no ?? ''} ${m.name ?? ''}（${m.member_type === 'group' ? '團體' : '個人'}，${m.status}，${role}）`
+      }).join('；'),
+      decisionMaker: d ? members.some((m) => personMatch(d, m.name)) : false,
+    })
+    process.stdout.write(group === '?' ? '?' : group)
+  }
+
+  const order = { A: 0, '?': 1, B: 2, C: 3 }
+  rows.sort((a, b) => order[a.group] - order[b.group] || a.company.localeCompare(b.company, 'zh-Hant'))
+
+  const count = (g) => rows.filter((r) => r.group === g).length
+  console.log(`\n\n──────── 分群結果 ────────`)
+  console.log(`A 可申請         ${count('A')}`)
+  console.log(`? 要人工判斷     ${count('?')}`)
+  console.log(`B 可當輔導單位   ${count('B')}`)
+  console.log(`C 不適用         ${count('C')}`)
+  console.log(`（另有 ${noTax.length} 位在籍會員沒有統編，未分群）`)
+
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  writeFileSync(out, '﻿' + [
+    '群組,判斷依據,統一編號,公司名稱,登記現況,稅籍行業,所營事業(前8項),會員有負責人或董監事,會員',
+    ...rows.map((r) => [r.group, r.basis, r.tax, r.company, r.status, r.taxIndustry, r.moea,
+                        r.decisionMaker ? '是' : '否', r.members].map(esc).join(',')),
+  ].join('\n'), 'utf8')
+  console.log(`\n分群表已寫入 ${out}（含會員姓名，勿放進 repo）`)
+}
+
 async function main() {
   const apply = process.argv.includes('--apply')
+  if (process.argv.includes('--business')) return runBusiness()
+
 
   const res = await fetch(
     `${SB_URL}/rest/v1/tada_members?select=id,member_no,member_type,name,company,tax_id,status&order=member_no.asc`,
