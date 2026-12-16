@@ -1,0 +1,4 @@
+# GitHub Pages（Jekyll）預設不發布點開頭的資料夾。
+# .well-known/oauth-authorization-server 是 MCP 連接器的 OAuth 設定，必須能公開讀取。
+include:
+  - .well-known

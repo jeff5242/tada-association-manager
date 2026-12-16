@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>TADA 會員通知助理｜授權</title>
+<style>
+  :root { --bg:#0d1a0f; --card:#13261a; --line:#2f4a35; --ink:#e8efe6; --mute:#b8c7b5; --gold:#d9b75f; --ok:#4a7c59; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); display:flex; align-items:center; justify-content:center;
+         padding:16px; font-family:"Noto Sans TC",system-ui,sans-serif; }
+  .box { width:100%; max-width:420px; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:28px 24px; display:grid; gap:16px; }
+  h1 { margin:0; font-size:20px; color:var(--gold); letter-spacing:.04em; }
+  p, li { margin:0; font-size:14px; line-height:1.7; color:var(--mute); }
+  ul { margin:0; padding-left:20px; display:grid; gap:4px; }
+  b { color:var(--ink); }
+  .row { display:flex; gap:10px; }
+  button { flex:1; font:inherit; font-size:15px; border-radius:10px; padding:11px 14px; cursor:pointer; border:1px solid var(--line); }
+  button:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+  .allow { background:var(--gold); color:#14201a; border-color:var(--gold); font-weight:700; }
+  .deny { background:transparent; color:var(--ink); }
+  button[disabled] { opacity:.5; cursor:wait; }
+  .err { color:#ef9a8a; }
+  .note { font-size:12px; }
+</style>
+</head>
+<body>
+<main class="box" id="box">
+  <h1>TADA 會員通知助理</h1>
+  <p id="msg">檢查授權要求中…</p>
+</main>
+
+<script src="/assets/tada-auth.js"></script>
+<script>
+(function () {
+  'use strict';
+  var FN = 'https://ldjugtfxtxnpvkqvjxew.supabase.co/functions/v1/tada-mcp';
+  var P = new URLSearchParams(location.search);
+  var box = document.getElementById('box');
+
+  function show(html) { box.innerHTML = '<h1>TADA 會員通知助理</h1>' + html; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  function fail(text) { show('<p class="err">' + esc(text) + '</p><p class="note">請關閉這個視窗，回到 Claude 重新連接。</p>'); }
+
+  async function finish(deny, buttons) {
+    buttons.forEach(function (b) { b.disabled = true; });
+    try {
+      await TadaAuth.ensureFresh();
+      var body = {};
+      ['response_type', 'client_id', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource']
+        .forEach(function (k) { if (P.get(k) !== null) body[k] = P.get(k); });
+      if (deny) body.deny = '1';
+      var r = await fetch(FN + '/authorize/complete', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + TadaAuth.token(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      var out = await r.json().catch(function () { return {}; });
+      if (!r.ok || !out.redirect_to) throw new Error(out.error || ('HTTP ' + r.status));
+      show('<p>' + (deny ? '已拒絕，正在回到 Claude…' : '已授權，正在回到 Claude…') + '</p>');
+      location.replace(out.redirect_to);
+    } catch (e) {
+      fail('授權失敗：' + e.message);
+    }
+  }
+
+  (async function () {
+    if (!P.get('client_id') || !P.get('redirect_uri')) { fail('授權網址缺少必要參數。'); return; }
+
+    // 先確認應用程式與回呼網址，再請人登入；不相符時不導回任何網址
+    var info;
+    try {
+      var r = await fetch(FN + '/client?client_id=' + encodeURIComponent(P.get('client_id'))
+        + '&redirect_uri=' + encodeURIComponent(P.get('redirect_uri')));
+      info = await r.json();
+    } catch (e) { fail('無法連線到 TADA 伺服器，請稍後再試。'); return; }
+    if (!info.ok) { fail(info.error || '授權要求無效。'); return; }
+
+    var who = await TadaAuth.gate({ need: 'staff', title: 'TADA 會員通知助理' });
+
+    show(
+      '<p>「<b>' + esc(info.client_name) + '</b>」要以 <b>' + esc(who.email) + '</b>（' + esc(who.label) + '）的身分使用會員通知助理：</p>'
+      + '<ul><li>查詢收件對象人數、搜尋會員</li><li>建立、修改、取消通知草稿</li></ul>'
+      + '<p>草稿一定要由管理者在後台核准後，才會用 Email 或 LINE 發給會員。</p>'
+      + '<div class="row"><button class="deny" id="deny" type="button">拒絕</button><button class="allow" id="allow" type="button">允許</button></div>'
+      + '<p class="note">授權 30 天內有效。停用會務人員帳號後，授權會立刻失效。</p>'
+    );
+    var allow = document.getElementById('allow'), deny = document.getElementById('deny');
+    allow.onclick = function () { finish(false, [allow, deny]); };
+    deny.onclick = function () { finish(true, [allow, deny]); };
+    allow.focus();
+  })();
+})();
+</script>
+</body>
+</html>

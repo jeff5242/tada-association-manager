@@ -176,6 +176,7 @@ tr:hover td{background:rgba(74,124,89,0.06);}
         <a href="/payment/?staff=1" target="_blank" style="padding:10px 14px;font-size:14px;cursor:pointer;color:var(--gray);text-decoration:none;border-radius:4px;letter-spacing:0.05em;white-space:nowrap;display:block;">✍️ 代填繳費回報 ↗</a>
         <button data-tab="mailtpl" onclick="switchTab('mailtpl')">✉ 信件範本</button>
         <button data-tab="mailcenter" onclick="switchTab('mailcenter')">📤 發信中心</button>
+        <button data-tab="notices" onclick="switchTab('notices')">📨 通知草稿<span id="nt-badge" style="display:none;margin-left:5px;background:#ef5350;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;">0</span></button>
         <button data-tab="lineusers" onclick="switchTab('lineusers')">💬 LINE 使用者</button>
       </div>
     </div>
@@ -1428,6 +1429,38 @@ tr:hover td{background:rgba(74,124,89,0.06);}
 </div>
 
 <!-- ══════════ 發信中心 ══════════ -->
+<!-- ══════════ 通知草稿（同仁從 Claude 的 TADA 會員通知助理建立）══════════ -->
+<div class="page" id="page-notices">
+  <div class="section-header" style="margin-bottom:16px;">
+    <div class="section-title">📨 會員通知草稿</div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-outline btn-sm" onclick="loadNotices()">↻ 重新載入</button>
+      <span id="nt-status" style="font-size:11px;"></span>
+    </div>
+  </div>
+  <p style="color:var(--gray);font-size:12px;line-height:1.8;margin:-6px 0 14px;">會務人員在 Claude 用「TADA 會員通知助理」建立的通知。按「查看」→「載入收件名單」核對對象後，按「核准並發送」才會用 Email／LINE 發給會員；送出後無法收回。</p>
+  <div class="stat-row" style="grid-template-columns:repeat(3,1fr);margin-bottom:20px;">
+    <div class="stat-card"><div class="stat-label">待核准</div><div class="stat-num" style="color:var(--gold);" id="nt-cnt-pending">–</div></div>
+    <div class="stat-card"><div class="stat-label">已發送</div><div class="stat-num" style="color:#66bb6a;" id="nt-cnt-sent">–</div></div>
+    <div class="stat-card"><div class="stat-label">失敗／退回</div><div class="stat-num" style="color:#ef5350;" id="nt-cnt-bad">–</div></div>
+  </div>
+  <div class="toolbar">
+    <select class="filter-select" onchange="filterNotices(this.value)">
+      <option value="pending">待核准</option>
+      <option value="done">已發送</option>
+      <option value="closed">失敗／退回／取消</option>
+      <option value="">全部</option>
+    </select>
+    <span style="font-size:11px;color:var(--gray);margin-left:auto;">共 <span id="nt-count">0</span> 筆</span>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>標題</th><th>管道</th><th>對象</th><th>建立者</th><th>狀態</th><th>建立時間</th><th>操作</th></tr></thead>
+      <tbody id="nt-tbody"><tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px;">點選「重新載入」讀取</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
 <div class="page" id="page-mailcenter">
   <div class="section-card" id="reach-card">
     <div class="section-header"><div class="section-title">📡 會員觸及概況</div>
@@ -2032,6 +2065,7 @@ function switchTab(id){
   if(id==='ballot') loadBallotScans();
   if(id==='payments') loadPayments();
   if(id==='receiptreq') loadReceiptReqs();
+  if(id==='notices') loadNotices();
   if(id==='ereceipts') loadEReceipts();
   if(id==='mailtpl') loadMailTemplates();
   if(id==='mailcenter') loadMailCenter();
@@ -7314,6 +7348,130 @@ async function issueReceipt(){
   }catch(e){ btn.disabled=false; msg.style.color='#ef5350'; msg.textContent='開立失敗：'+e.message; }
 }
 
+/* ══════════ 通知草稿（tada-mcp）══════════ */
+let allNT=[], ntFilter='pending', ntOpen=null;
+const ntRecipients={};   // 草稿 id → 已載入的收件名單（核准前必須先載入）
+const NT_STATUS_HTML={
+  pending:'<span class="status" style="background:rgba(196,146,42,0.15);color:var(--gold);">待核准</span>',
+  sending:'<span class="status" style="background:rgba(196,146,42,0.15);color:var(--gold);">發送中</span>',
+  sent:'<span class="status" style="background:rgba(46,125,50,0.2);color:#66bb6a;">✓ 已發送</span>',
+  partial:'<span class="status" style="background:rgba(192,57,43,0.15);color:#ef5350;">部分失敗</span>',
+  failed:'<span class="status" style="background:rgba(192,57,43,0.15);color:#ef5350;">失敗</span>',
+  rejected:'<span class="status" style="background:rgba(192,57,43,0.15);color:#ef5350;">退回</span>',
+  cancelled:'<span class="status" style="background:rgba(120,120,120,0.15);color:var(--gray);">已取消</span>',
+};
+const NT_GROUP={pending:['pending','sending'],done:['sent','partial'],closed:['failed','rejected','cancelled']};
+function ntAudienceText(a){
+  a=a||{};
+  const parts=[(a.statuses&&a.statuses.length)?a.statuses.join('、'):'有效、待續約、榮譽、永久會員'];
+  if(a.member_types&&a.member_types.length) parts.push(a.member_types.map(t=>t==='group'?'團體會員':'個人會員').join('、'));
+  if(a.member_nos&&a.member_nos.length) parts.push(`指定 ${a.member_nos.length} 位會員`);
+  if(a.exclude_member_nos&&a.exclude_member_nos.length) parts.push(`排除 ${a.exclude_member_nos.length} 位`);
+  return parts.join('；');
+}
+async function loadNotices(quiet){
+  const status=document.getElementById('nt-status');
+  if(!quiet && status) status.textContent='載入中…';
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/tada_notices?order=created_at.desc&limit=200`,{headers:SB_HEADERS});
+    if(!res.ok){
+      const body=await res.text();
+      throw new Error(/does not exist|schema cache/.test(body)?'資料表尚未建立，請先執行 supabase/tada_notice_mcp.sql':'HTTP '+res.status);
+    }
+    allNT=await res.json(); renderNotices();
+    if(!quiet && status){ status.style.color='#66bb6a'; status.textContent=`✓ 已載入 ${allNT.length} 筆`; }
+  }catch(e){ if(status && !quiet){ status.style.color='#ef5350'; status.textContent='載入失敗：'+e.message; } }
+}
+function filterNotices(v){ ntFilter=v; renderNotices(); }
+function toggleNotice(id){ ntOpen=ntOpen===id?null:id; renderNotices(); }
+function renderNotices(){
+  const inGroup=(n,g)=>NT_GROUP[g].includes(n.status);
+  document.getElementById('nt-cnt-pending').textContent=allNT.filter(n=>n.status==='pending').length;
+  document.getElementById('nt-cnt-sent').textContent=allNT.filter(n=>inGroup(n,'done')).length;
+  document.getElementById('nt-cnt-bad').textContent=allNT.filter(n=>['failed','partial','rejected'].includes(n.status)).length;
+  const badge=document.getElementById('nt-badge'), pending=allNT.filter(n=>n.status==='pending').length;
+  if(badge){ badge.style.display=pending>0?'inline-block':'none'; badge.textContent=pending; }
+  const data=allNT.filter(n=>!ntFilter||inGroup(n,ntFilter));
+  document.getElementById('nt-count').textContent=data.length;
+  const tb=document.getElementById('nt-tbody');
+  if(!data.length){ tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--gray);padding:30px;">無資料</td></tr>'; return; }
+  tb.innerHTML=data.map(n=>{
+    const dt=n.created_at?new Date(n.created_at).toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'–';
+    const ch=(n.channels||[]).map(c=>c==='email'?'Email':'LINE').join('、');
+    const row=`<tr>
+      <td data-label="標題"><b>${escapeHtml(n.title)}</b></td>
+      <td data-label="管道">${ch}</td>
+      <td data-label="對象" style="font-size:12px;">${escapeHtml(ntAudienceText(n.audience))}</td>
+      <td data-label="建立者" style="font-size:12px;">${escapeHtml(n.created_by)}</td>
+      <td data-label="狀態">${NT_STATUS_HTML[n.status]||escapeHtml(n.status)}</td>
+      <td data-label="建立時間" style="font-size:11px;color:var(--gray);white-space:nowrap;">${dt}</td>
+      <td data-label="操作"><button class="btn btn-sm btn-outline" onclick="toggleNotice('${n.id}')">${ntOpen===n.id?'收合':'查看'}</button></td>
+    </tr>`;
+    return ntOpen===n.id ? row+`<tr><td colspan="7" style="background:rgba(255,255,255,0.02);">${noticeDetail(n)}</td></tr>` : row;
+  }).join('');
+}
+function noticeDetail(n){
+  const pre='white-space:pre-wrap;font-size:13px;line-height:1.8;background:rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:12px 14px;margin:6px 0 14px;';
+  let h='<div style="padding:8px 4px;">';
+  if((n.channels||[]).includes('email')) h+=`<div style="font-size:12px;color:var(--gray);">Email 主旨</div><div style="font-weight:700;margin:2px 0 8px;">${escapeHtml(n.email_subject||'')}</div><div style="font-size:12px;color:var(--gray);">Email 內文</div><div style="${pre}">${escapeHtml(n.email_body||'')}</div>`;
+  if((n.channels||[]).includes('line')) h+=`<div style="font-size:12px;color:var(--gray);">LINE 內文</div><div style="${pre}">${escapeHtml(n.line_text||'')}</div>`;
+  if(n.review_note) h+=`<div style="font-size:12px;margin-bottom:8px;">審核意見：${escapeHtml(n.review_note)}（${escapeHtml(n.reviewed_by||'')}）</div>`;
+  if(n.result){
+    const r=n.result, e=r.email||{}, l=r.line||{};
+    h+=`<div style="font-size:12px;margin-bottom:8px;">發送結果：Email 成功 ${e.sent||0}／${e.targets||0}，LINE 成功 ${l.sent||0}／${l.targets||0}`
+      +((r.errors&&r.errors.length)?`<br><span style="color:#ef5350;">${r.errors.map(escapeHtml).join('<br>')}</span>`:'')+'（詳細送達狀況見「📤 發信中心」）</div>';
+  }
+  const rec=ntRecipients[n.id];
+  if(rec){
+    const emails=new Set(rec.filter(x=>x.email).map(x=>x.email)), lines=new Set(rec.filter(x=>x.line_user_id).map(x=>x.line_user_id));
+    const willEmail=(n.channels||[]).includes('email')?emails.size:0, willLine=(n.channels||[]).includes('line')?lines.size:0;
+    h+=`<div style="font-size:13px;margin:4px 0 6px;">收件名單：<b>${rec.length}</b> 位會員；將寄 <b>${willEmail}</b> 封 Email、發 <b>${willLine}</b> 則 LINE</div>
+      <div class="tbl-wrap" style="max-height:260px;overflow:auto;margin-bottom:12px;"><table><thead><tr><th>會員編號</th><th>姓名</th><th>公司</th><th>狀態</th><th>Email</th><th>LINE</th></tr></thead><tbody>`
+      +rec.map(x=>`<tr><td style="font-family:monospace;font-size:12px;">${escapeHtml(x.member_no||'')}</td><td>${escapeHtml(x.name||'')}</td><td style="font-size:12px;">${escapeHtml(x.company||'')}</td><td style="font-size:12px;">${escapeHtml(x.status||'')}</td><td style="font-size:12px;">${x.email?escapeHtml(x.email):'<span style="color:var(--gray);">–</span>'}</td><td>${x.line_user_id?'✓':'–'}</td></tr>`).join('')
+      +'</tbody></table></div>';
+  }
+  if(n.status==='pending'){
+    h+=`<div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-sm btn-outline" onclick="loadNoticeRecipients('${n.id}')">${rec?'↻ 重新載入收件名單':'載入收件名單'}</button>
+      <button class="btn btn-sm btn-gold" ${rec?'':'disabled title="請先載入收件名單核對"'} onclick="reviewNotice('${n.id}','approve')">核准並發送</button>
+      <button class="btn btn-sm" style="background:transparent;color:#ef5350;border:1px solid rgba(192,57,43,0.35);" onclick="reviewNotice('${n.id}','reject')">退回</button>
+      <span id="nt-msg-${n.id}" style="font-size:12px;align-self:center;"></span>
+    </div>`;
+  }
+  return h+'</div>';
+}
+async function loadNoticeRecipients(id){
+  const n=allNT.find(x=>x.id===id); if(!n) return;
+  try{
+    const res=await fetch(`${SB_URL}/rest/v1/rpc/tada_notice_recipients`,{method:'POST',headers:SB_HEADERS,body:JSON.stringify({p_audience:n.audience||{}})});
+    const out=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(out.message||('HTTP '+res.status));
+    ntRecipients[id]=out; renderNotices();
+  }catch(e){ alert('載入收件名單失敗：'+e.message); }
+}
+async function reviewNotice(id,action){
+  const n=allNT.find(x=>x.id===id); if(!n) return;
+  let note='';
+  if(action==='reject'){
+    const why=prompt('退回原因（建立者在 Claude 查詢草稿時看得到）：','');
+    if(why===null) return;
+    note=why.trim();
+  }else{
+    const rec=ntRecipients[id]||[];
+    const em=(n.channels||[]).includes('email')?new Set(rec.filter(x=>x.email).map(x=>x.email)).size:0;
+    const ln=(n.channels||[]).includes('line')?new Set(rec.filter(x=>x.line_user_id).map(x=>x.line_user_id)).size:0;
+    if(!confirm(`確定要發送「${n.title}」？\n\nEmail ${em} 封、LINE ${ln} 則（${rec.length} 位會員）。\n送出後無法收回。`)) return;
+  }
+  const msg=document.getElementById('nt-msg-'+id);
+  if(msg){ msg.style.color='var(--gold)'; msg.textContent=action==='approve'?'發送中，請勿關閉頁面…':'處理中…'; }
+  try{
+    const res=await fetch(`${SB_URL}/functions/v1/tada-mcp/notice/review`,{method:'POST',headers:{...SB_HEADERS},body:JSON.stringify({id,action,note,updated_at:n.updated_at})});
+    const out=await res.json().catch(()=>({}));
+    if(!res.ok||!out.ok) throw new Error(out.error||('HTTP '+res.status));
+    allNT=allNT.map(x=>x.id===id?out.notice:x); renderNotices();
+  }catch(e){ if(msg){ msg.style.color='#ef5350'; msg.textContent='失敗：'+e.message; } }
+}
+
 /* ══════════ 補發收據申請 ══════════ */
 let allRR=[], rrFilter='pending';
 const RR_FEE={annual:'常年會費',join_annual:'入會費＋常年會費',join:'入會費',donation:'捐款',other:'其他'};
@@ -8194,6 +8352,7 @@ function showApp(user){
   if(who) who.textContent = user.email;
   loadMailTemplates();      // 預載信件公版，供寄信函式使用
   loadReceiptReqs(true);    // 預載補發收據待處理數（導覽徽章）
+  loadNotices(true);        // 預載通知草稿待核准數（導覽徽章）
   switchTab('dashboard');   // 預設分頁 + 設定分層選單 active 狀態
 }
 
