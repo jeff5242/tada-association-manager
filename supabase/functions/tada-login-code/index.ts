@@ -83,11 +83,10 @@ async function otpFor(email: string): Promise<string> {
 }
 
 function mailHtml(code: string): string {
-  const spaced = code.split('').join(' ');
   return `<div style="font-family:'PingFang TC','Noto Sans TC',sans-serif;max-width:520px;margin:0 auto;padding:28px 24px;color:#1d2a22;">
   <div style="font-size:13px;color:#2f5d3a;letter-spacing:.08em;font-weight:600;">台灣科技農企業發展協會 TADA</div>
   <h1 style="font-size:20px;margin:6px 0 18px;">會務後台登入驗證碼</h1>
-  <div style="font-size:32px;font-weight:700;letter-spacing:.18em;font-family:Menlo,monospace;background:#f3f6f1;border:1px solid #d5ddd6;padding:14px 18px;display:inline-block;">${spaced}</div>
+  <div style="font-size:32px;font-weight:700;letter-spacing:.35em;font-family:Menlo,monospace;background:#f3f6f1;border:1px solid #d5ddd6;padding:14px 10px 14px 18px;display:inline-block;">${code}</div>
   <p style="font-size:14px;line-height:1.8;margin:18px 0 6px;">請回到登入畫面，在「信裡的驗證碼」欄位輸入這 8 位數字，再按「用驗證碼登入」。驗證碼 1 小時內有效，只能用一次。</p>
   <p style="font-size:12px;line-height:1.8;color:#5b6b61;margin:0;">不是你本人要登入的話，請忽略這封信。請勿把驗證碼告訴任何人，協會人員不會向你索取驗證碼。</p>
   <hr style="border:none;border-top:1px solid #d5ddd6;margin:22px 0 10px;">

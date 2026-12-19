@@ -4,8 +4,9 @@
 //   TadaAuth.gate({ need: 'admin' }).then(({ email, role }) => { ...開始載資料... })
 //   fetch(url, { headers: TadaAuth.headers() })      // 帶登入者權杖，RLS 依角色放行
 //
-// 登入方式：Email 登入連結（寄到信箱，免密碼）、Google（個人帳號），
+// 登入方式：Email 驗證碼／登入連結（寄到信箱，免密碼），
 // 或 Email＋密碼（現場共用帳號，報到機也用這組）。
+// 不提供 Google 登入：Supabase Auth 與 HiMitsu 共用，Google provider 沒有開，也不在這裡開。
 // 角色由資料庫 tada_staff 決定（tada_my_role RPC），前端只負責顯示，真正把關在 RLS。
 // 工作階段存 localStorage，同網域各頁共用；權杖到期前 5 分鐘自動換新。
 (function () {
@@ -79,7 +80,7 @@
     return refresh();
   }
 
-  // Google 登入回來時，權杖在網址 # 後面；收下後把網址清乾淨
+  // Email 登入連結回來時，權杖在網址 # 後面；收下後把網址清乾淨
   function consumeRedirect() {
     var hash = location.hash.replace(/^#/, '');
     if (!/access_token=|error=/.test(hash)) return null;
@@ -111,11 +112,6 @@
     var h = { apikey: SB_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
     for (var k in (extra || {})) h[k] = extra[k];
     return h;
-  }
-
-  function signInWithGoogle() {
-    var back = location.origin + location.pathname + location.search;
-    location.href = SB_URL + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(back);
   }
 
   /**
@@ -157,7 +153,7 @@
 
   /** 信裡若是數字驗證碼（範本用 {{ .Token }}），在登入畫面輸入後換成工作階段。 */
   async function verifyLoginCode(email, code) {
-    save(await verifyRequest({ type: 'email', email: String(email).trim().toLowerCase(), token: String(code).replace(/\s+/g, '') }));
+    save(await verifyRequest({ type: 'email', email: String(email).trim().toLowerCase(), token: String(code).replace(/\D/g, '') }));
     return session;
   }
 
@@ -197,7 +193,6 @@
     '#tada-auth h1{margin:0;font-size:20px;color:#d9b75f;letter-spacing:.04em}',
     '#tada-auth p{margin:0;font-size:14px;line-height:1.6;color:#b8c7b5}',
     '#tada-auth button{font:inherit;font-size:15px;border-radius:10px;padding:11px 14px;cursor:pointer;border:1px solid #2f4a35}',
-    '#tada-auth .g{background:#fff;color:#1f1f1f;border-color:#fff;font-weight:600}',
     '#tada-auth .pri{background:#d9b75f;color:#13261a;border-color:#d9b75f;font-weight:600}',
     '#tada-auth .ghost{background:transparent;color:#b8c7b5}',
     '#tada-auth button:focus-visible,#tada-auth input:focus-visible{outline:2px solid #d9b75f;outline-offset:2px}',
@@ -261,7 +256,11 @@
           .catch(function (x) { err.textContent = '寄送失敗：' + x.message; })
           .finally(function () { linkBtn.disabled = false; });
       } } }, [linkEmail, linkBtn]);
-      var codeInput = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '信裡的驗證碼', maxlength: '10', required: '' });
+      // 不設 maxlength：舊信件的驗證碼數字之間有空格，貼上時會被截斷；改成輸入後只留數字
+      var codeInput = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '信裡的驗證碼', required: '', on: { input: function () {
+        var digits = codeInput.value.replace(/\D/g, '').slice(0, 10);
+        if (digits !== codeInput.value) codeInput.value = digits;
+      } } });
       var codeForm = el('form', { on: { submit: function (e) {
         e.preventDefault();
         err.textContent = '驗證中…';
@@ -278,7 +277,6 @@
         linkForm,
         codeForm,
         err,
-        el('button', { class: 'g', type: 'button', text: '使用 Google 帳號登入', on: { click: signInWithGoogle } }),
         el('details', {}, [el('summary', { text: '現場共用帳號（Email＋密碼）' }), form]),
       ]);
     }
