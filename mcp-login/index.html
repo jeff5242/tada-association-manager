@@ -41,7 +41,7 @@
 
   function show(html) { box.innerHTML = '<h1>TADA 會員通知助理</h1>' + html; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
-  function fail(text) { show('<p class="err">' + esc(text) + '</p><p class="note">請關閉這個視窗，回到 Claude 重新連接。</p>'); }
+  function fail(text) { show('<p class="err">' + esc(text) + '</p><p class="note">請關閉這個視窗，回到原本的應用程式重新連接。</p>'); }
 
   async function finish(deny, buttons) {
     buttons.forEach(function (b) { b.disabled = true; });
@@ -58,7 +58,7 @@
       });
       var out = await r.json().catch(function () { return {}; });
       if (!r.ok || !out.redirect_to) throw new Error(out.error || ('HTTP ' + r.status));
-      show('<p>' + (deny ? '已拒絕，正在回到 Claude…' : '已授權，正在回到 Claude…') + '</p>');
+      show('<p>' + (deny ? '已拒絕，正在回到原本的應用程式…' : '已授權，正在回到原本的應用程式…') + '</p>');
       location.replace(out.redirect_to);
     } catch (e) {
       fail('授權失敗：' + e.message);

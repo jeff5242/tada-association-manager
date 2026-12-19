@@ -42,14 +42,20 @@ export async function verifyPkce(verifier: string, challenge: string): Promise<b
   return (await sha256b64url(verifier)) === challenge;
 }
 
+/** 伺服器端串接的回呼網址：整串完全相符才放行（不收額外的查詢參數、子網域或連接埠） */
+const EXACT_REDIRECTS: readonly string[] = [
+  'https://xiaomi.milkidea.com/oauth/tada/callback', // 行程小秘（LINE 行程秘書）
+];
+
 /**
- * 只允許 Claude 的回呼網址與本機（Claude Code、MCP Inspector）。
- * 擋掉任意網址，避免有人註冊假用戶端把授權碼導到自己的網站。
+ * 只允許 Claude 的回呼網址、本機（Claude Code、MCP Inspector、scripts/mcp-smoke.mjs）
+ * 與 EXACT_REDIRECTS。擋掉任意網址，避免有人註冊假用戶端把授權碼導到自己的網站。
  */
 export function isAllowedRedirect(uri: string): boolean {
   let u: URL;
   try { u = new URL(uri); } catch { return false; }
   if (u.hash) return false;
+  if (EXACT_REDIRECTS.includes(uri)) return true;
   if (u.protocol === 'https:' && (u.hostname === 'claude.ai' || u.hostname === 'claude.com')) return true;
   if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) return true;
   return false;

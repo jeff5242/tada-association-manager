@@ -30,6 +30,16 @@ test('redirect allowlist accepts Claude and localhost only', () => {
   assert.equal(isAllowedRedirect('not a url'), false);
 });
 
+test('isAllowedRedirect allows only the exact 行程小秘 callback on xiaomi.milkidea.com', () => {
+  assert.equal(isAllowedRedirect('https://xiaomi.milkidea.com/oauth/tada/callback'), true);
+  assert.equal(isAllowedRedirect('https://xiaomi.milkidea.com/oauth/google/callback'), false);
+  assert.equal(isAllowedRedirect('https://xiaomi.milkidea.com/oauth/tada/callback/x'), false);
+  assert.equal(isAllowedRedirect('https://xiaomi.milkidea.com/oauth/tada/callback?next=x'), false);
+  assert.equal(isAllowedRedirect('http://xiaomi.milkidea.com/oauth/tada/callback'), false);
+  assert.equal(isAllowedRedirect('https://xiaomi.milkidea.com:8443/oauth/tada/callback'), false);
+  assert.equal(isAllowedRedirect('https://evil.xiaomi.milkidea.com/oauth/tada/callback'), false);
+});
+
 test('buildRedirect keeps existing query and skips empty values', () => {
   const out = buildRedirect('http://localhost:1/cb?x=1', { code: 'abc', state: '' });
   assert.equal(out, 'http://localhost:1/cb?x=1&code=abc');
