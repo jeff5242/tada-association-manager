@@ -167,7 +167,7 @@ async function exerciseMcp(accessToken) {
   ok(`tools/list：${tools.map((t) => t.name).join('、')}`);
   console.log(`\n--- whoami ---\n${await callTool(accessToken, 'whoami')}\n`);
   ok('whoami');
-  console.log(`--- preview_audience（全部有效會員） ---\n${await callTool(accessToken, 'preview_audience', {})}\n`);
+  console.log(`--- preview_audience（預設對象：有效、待續約、榮譽、永久會員） ---\n${await callTool(accessToken, 'preview_audience', {})}\n`);
   ok('preview_audience');
   await refusesEmptyAudience(accessToken);
 }
