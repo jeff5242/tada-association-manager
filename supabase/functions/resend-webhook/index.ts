@@ -22,6 +22,7 @@ const EVENT_STATUS: Record<string, string> = {
   'email.bounced': 'bounced',
   'email.complained': 'bounced',
 };
+const RETRY_WINDOW_MS = 10 * 60 * 1000;
 const RANK: Record<string, number> = { sent: 1, delivered: 2, opened: 3, clicked: 4, bounced: 9, failed: 9 };
 
 async function verifySvix(headers: Headers, raw: string): Promise<boolean> {
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
   const raw = await req.text();
   if (!(await verifySvix(req.headers, raw))) return new Response('bad_signature', { status: 401 });
 
-  let evt: { type?: string; data?: { email_id?: string } };
+  let evt: { type?: string; created_at?: string; data?: { email_id?: string } };
   try { evt = JSON.parse(raw); } catch { return new Response('bad_json', { status: 400 }); }
 
   const newStatus = EVENT_STATUS[evt.type ?? ''];
@@ -54,7 +55,14 @@ Deno.serve(async (req) => {
   // 取現況，只「升級」狀態（避免 delivered 覆蓋 opened）
   const cur = await fetch(`${SB_URL}/rest/v1/tada_mail_log?resend_id=eq.${emailId}&select=id,status&limit=1`, { headers: h })
     .then((r) => r.json()).catch(() => []);
-  if (!Array.isArray(cur) || !cur.length) return new Response('no_row', { status: 200 });
+  if (!Array.isArray(cur) || !cur.length) {
+    // 批次寄信是「Resend 回應後才寫 tada_mail_log」，送得快的信（Gmail、自家網域）的 delivered
+    // 事件可能比紀錄先到。剛發生的事件回 503 讓 Resend 稍後重送（約 5 秒、5 分鐘後），
+    // 舊事件（例如登入驗證碼這類本來就不記在這張表的信）照舊回 200，避免無限重送。
+    const ageMs = Date.now() - Date.parse(evt.created_at ?? '');
+    if (ageMs >= 0 && ageMs < RETRY_WINDOW_MS) return new Response('no_row_yet', { status: 503 });
+    return new Response('no_row', { status: 200 });
+  }
 
   const curStatus = cur[0].status || 'sent';
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
