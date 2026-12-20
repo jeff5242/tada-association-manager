@@ -186,6 +186,11 @@ tr:hover td{background:rgba(74,124,89,0.06);}
   .section-title{font-size:17px;}
   .sub-tabs{overflow-x:auto;scrollbar-width:none;}
   .sub-tab{white-space:nowrap;padding:10px 14px;font-size:14px;}
+
+  /* 卡片模式的「操作」欄：多個按鈕並排、放不下就換行，不得超出卡片 */
+  td[data-label="操作"]{display:flex!important;flex-wrap:wrap;gap:8px;white-space:normal!important;}
+  td[data-label="操作"]::before{flex-basis:100%;}
+  td[data-label="操作"] > *{flex:1 1 120px;width:auto;min-width:0;margin:0!important;}
 }
 </style>
 </head>
