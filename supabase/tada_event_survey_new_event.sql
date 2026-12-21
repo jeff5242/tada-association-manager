@@ -37,14 +37,14 @@ DELETE FROM tada_event_survey_roster WHERE event_code = 'board-6-2';
 INSERT INTO tada_event_survey_roster (event_code, name, role, sort) VALUES
   ('board-6-2', '陳肇浩', '理事長',   1),
   ('board-6-2', '林建智', '常務理事', 2),
-  ('board-6-2', '唐迎華', '常務理事', 3),
-  ('board-6-2', '許德全', '理事',     4),
+  ('board-6-2', '唐迎華', '北區副理事長', 3),
+  ('board-6-2', '許德全', '南區副理事長', 4),
   ('board-6-2', '朱家慶', '理事',     5),
   ('board-6-2', '胡馨元', '理事',     6),
   ('board-6-2', '李鎮嶺', '理事',     7),
   ('board-6-2', '蔡淑妍', '理事',     8),
   ('board-6-2', '蘇鵬',   '理事',     9),
-  ('board-6-2', '陳耀松', '理事',    10),
+  ('board-6-2', '陳耀松', '中區副理事長', 10),
   ('board-6-2', '王雅慧', '理事',    11),
   ('board-6-2', '歐陵合', '監事',    12),
   ('board-6-2', '劉中庸', '監事',    13),
@@ -52,4 +52,6 @@ INSERT INTO tada_event_survey_roster (event_code, name, role, sort) VALUES
   ('board-6-2', '李慶國', '候補理事', 15),
   ('board-6-2', '林岳毅', '候補理事', 16),
   ('board-6-2', '黃文賢', '候補理事', 17),
-  ('board-6-2', '陳彥傑', '候補監事', 18);
+  ('board-6-2', '陳彥傑', '候補監事', 18),
+  ('board-6-2', '陳雅琳', '秘書長',   19),
+  ('board-6-2', '方乃正', '副秘書長', 20);

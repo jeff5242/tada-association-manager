@@ -242,6 +242,7 @@ tr:hover td{background:rgba(74,124,89,0.06);}
 
     <button class="tab" data-tab="unanswered" onclick="switchTab('unanswered')">🐝 TADA醬<span id="unans-badge" style="display:none;margin-left:5px;background:#ef5350;color:#fff;font-size:9px;padding:1px 6px;border-radius:8px;">0</span></button>
     <button class="tab" data-tab="docs" onclick="switchTab('docs')">📁 文件區</button>
+    <button class="tab" data-tab="staff" onclick="switchTab('staff')">👤 後台人員</button>
     <a class="tab" href="/namecard/" target="_blank" rel="noopener" style="text-decoration:none;" title="在新分頁開啟名片產生器">🪪 名片 ↗</a>
   </div>
   <div class="ai-pill"><div class="ai-dot"></div>AI Agent 協作中</div>
@@ -1403,6 +1404,38 @@ tr:hover td{background:rgba(74,124,89,0.06);}
   </div>
 </div>
 
+<!-- ══════════ 後台人員（tada_staff：誰能登入後台、什麼角色）══════════ -->
+<div class="page" id="page-staff">
+  <div class="section-header" style="margin-bottom:16px;">
+    <div class="section-title">👤 後台人員與權限</div>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <button class="btn btn-outline btn-sm" onclick="loadStaff()">↻ 重新載入</button>
+      <span id="st-status" style="font-size:11px;"></span>
+    </div>
+  </div>
+  <p style="font-size:12px;color:var(--gray);line-height:1.8;margin-bottom:16px;">
+    名單內、狀態為「啟用」的 Email，才能用 Email 驗證碼登入後台與現場工具。<br>
+    <b style="color:var(--gold-lt);">管理者</b>：後台全部功能（會員名冊、入會審核、繳費、發信、本頁）。
+    <b style="color:#29b6f6;">現場人員</b>：只能用現場工具（報到、服務台、開票、桌次、出席調查結果），進不了這個後台。<br>
+    要讓某人不能再登入，請按「停用」，不必刪除；之後可以再啟用。
+  </p>
+  <div class="toolbar" style="flex-wrap:wrap;gap:8px;">
+    <input class="search-input" id="st-new-email" type="email" placeholder="Email（登入用）" style="max-width:240px;">
+    <input class="search-input" id="st-new-name" type="text" placeholder="姓名" style="max-width:140px;">
+    <select class="filter-select" id="st-new-role">
+      <option value="staff">現場人員</option>
+      <option value="admin">管理者</option>
+    </select>
+    <button class="btn btn-gold btn-sm" onclick="addStaff()">＋ 新增人員</button>
+  </div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>姓名</th><th>Email</th><th>角色</th><th>狀態</th><th>加入日期</th><th>操作</th></tr></thead>
+      <tbody id="st-tbody"><tr><td colspan="6" style="text-align:center;color:var(--gray);padding:30px;">載入中…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
 <!-- ══════════ 報到機管理 ══════════ -->
 <div class="page" id="page-devices">
   <div class="section-header" style="margin-bottom:16px;">
@@ -2028,10 +2061,7 @@ async function loadMembers(){
   if(status){ status.style.color='var(--gray)'; status.textContent='載入中…'; }
   try {
     const base = 'id,member_no,member_type,name,company,company_status,gender,mobile,phone_office,email,contact_phone,contact_email,addr_mail,addr_domicile,birthday,edu,expertise,join_date,title,terms,note,status,last_paid,fee_note,reps,business,founded,member_count,cert_no,cert_org,contact_name,tax_id,id_number,line_user_id,hidden';
-    // 先試帶 admin_enabled；欄位未建則退回不帶（名冊照常可用）
-    let res = await fetch(`${SB_URL}/rest/v1/tada_members?select=${base},admin_enabled&order=member_no.asc.nullslast`, {headers: SB_HEADERS});
-    if(res.ok){ adminColReady = true; }
-    else { adminColReady = false; res = await fetch(`${SB_URL}/rest/v1/tada_members?select=${base}&order=member_no.asc.nullslast`, {headers: SB_HEADERS}); }
+    const res = await fetch(`${SB_URL}/rest/v1/tada_members?select=${base}&order=member_no.asc.nullslast`, {headers: SB_HEADERS});
     if(!res.ok) throw new Error('HTTP '+res.status);
     // hidden 的是重複／已併入其他會籍的舊列，保留資料但不列入名冊與統計
     const all = await res.json();
@@ -2114,6 +2144,101 @@ function switchTab(id){
   if(id==='votes') loadVotes();
   if(id==='election'){ loadElection(); loadFeatures(); }
   if(id==='docs') loadDocs();
+  if(id==='staff') loadStaff();
+}
+
+// ── 後台人員（tada_staff；RLS 只允許 admin 讀寫）────────────────
+const STAFF_ROLE = { admin:'管理者', staff:'現場人員' };
+const STAFF_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+let staffRows = [];
+const staffStatus = (msg, color) => { const el=document.getElementById('st-status'); if(el){ el.style.color=color||'var(--gray)'; el.textContent=msg; } };
+const myStaffEmail = () => String((TadaAuth.email&&TadaAuth.email())||'').toLowerCase();
+
+async function loadStaff(){
+  staffStatus('載入中…');
+  try{
+    const r = await fetch(`${SB_URL}/rest/v1/tada_staff?select=email,name,role,active,created_at&order=active.desc,role.asc,created_at.asc`, {headers:SB_HEADERS});
+    if(!r.ok) throw new Error('HTTP '+r.status+' '+await r.text());
+    staffRows = await r.json();
+    renderStaff();
+    staffStatus(`共 ${staffRows.length} 人・啟用 ${staffRows.filter(x=>x.active).length} 人`);
+  }catch(e){
+    staffStatus('讀取失敗','#ef5350');
+    document.getElementById('st-tbody').innerHTML = `<tr><td colspan="6" style="text-align:center;color:#ef5350;padding:30px;">讀取失敗：${escapeHtml(e.message)}</td></tr>`;
+  }
+}
+
+function renderStaff(){
+  const me = myStaffEmail();
+  const tb = document.getElementById('st-tbody');
+  if(!staffRows.length){ tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--gray);padding:30px;">名單是空的</td></tr>'; return; }
+  tb.innerHTML = staffRows.map((x,i)=>{
+    const isMe = x.email === me;
+    const roleColor = x.role==='admin' ? 'var(--gold-lt)' : '#29b6f6';
+    const state = x.active
+      ? '<span class="status" style="color:#66bb6a;border:1px solid #66bb6a;background:transparent;">啟用</span>'
+      : '<span class="status" style="color:#ef5350;border:1px solid #ef5350;background:transparent;">停用</span>';
+    // 不能改自己的角色或停用自己，避免把自己鎖在後台外面
+    const lock = isMe ? ' disabled title="不能修改自己的權限，請由另一位管理者操作"' : '';
+    const roleSel = `<select class="filter-select" onchange="setStaffRole(${i},this.value)"${lock}>${
+      Object.entries(STAFF_ROLE).map(([k,v])=>`<option value="${k}"${k===x.role?' selected':''}>${v}</option>`).join('')}</select>`;
+    const toggle = `<button class="btn btn-outline btn-sm"${lock} onclick="setStaffActive(${i},${!x.active})">${x.active?'停用':'重新啟用'}</button>`;
+    return `<tr style="${x.active?'':'opacity:.55;'}">
+      <td data-label="姓名" class="name-cell">${escapeHtml(x.name||'–')}${isMe?' <span style="font-size:10px;color:var(--gray);">（你）</span>':''}
+        <button class="btn btn-outline btn-sm" style="margin-left:6px;padding:1px 6px;" onclick="renameStaff(${i})" title="修改姓名">✎</button></td>
+      <td data-label="Email" style="font-size:12px;">${escapeHtml(x.email)}</td>
+      <td data-label="角色"><span style="color:${roleColor};font-size:12px;margin-right:6px;">●</span>${roleSel}</td>
+      <td data-label="狀態">${state}</td>
+      <td data-label="加入日期" style="font-size:11px;color:var(--gray);">${x.created_at?new Date(x.created_at).toLocaleDateString('zh-TW'):'–'}</td>
+      <td data-label="操作">${toggle}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function patchStaff(email, body, okMsg){
+  const r = await fetch(`${SB_URL}/rest/v1/tada_staff?email=eq.${encodeURIComponent(email)}`, {
+    method:'PATCH', headers:{...SB_HEADERS,'Prefer':'return=representation'}, body:JSON.stringify(body) });
+  const rows = r.ok ? await r.json() : null;
+  if(!r.ok || !rows.length){ alert('更新失敗：'+(r.ok?'沒有權限或找不到這個人':await r.text())); await loadStaff(); return; }
+  staffStatus(okMsg,'#66bb6a'); await loadStaff();
+}
+
+async function setStaffRole(i, role){
+  const x = staffRows[i]; if(!x || !STAFF_ROLE[role] || role===x.role) return;
+  if(!confirm(`把「${x.name||x.email}」改成「${STAFF_ROLE[role]}」？`)){ renderStaff(); return; }
+  await patchStaff(x.email, {role}, `✓ 已改為${STAFF_ROLE[role]}`);
+}
+
+async function setStaffActive(i, active){
+  const x = staffRows[i]; if(!x) return;
+  const msg = active ? `重新啟用「${x.name||x.email}」？啟用後可以再登入。` : `停用「${x.name||x.email}」？停用後無法再登入後台與現場工具。`;
+  if(!confirm(msg)) return;
+  await patchStaff(x.email, {active}, active?'✓ 已重新啟用':'✓ 已停用');
+}
+
+async function renameStaff(i){
+  const x = staffRows[i]; if(!x) return;
+  const name = prompt('姓名：', x.name||'');
+  if(name===null) return;
+  const v = name.trim();
+  if(!v){ alert('姓名不能空白'); return; }
+  await patchStaff(x.email, {name:v}, '✓ 已更新姓名');
+}
+
+async function addStaff(){
+  const email = document.getElementById('st-new-email').value.trim().toLowerCase();
+  const name = document.getElementById('st-new-name').value.trim();
+  const role = document.getElementById('st-new-role').value;
+  if(!STAFF_EMAIL_RE.test(email)){ alert('請輸入正確的 Email'); return; }
+  if(!name){ alert('請輸入姓名'); return; }
+  if(!STAFF_ROLE[role]) return;
+  if(staffRows.some(x=>x.email===email)){ alert('這個 Email 已經在名單上。要恢復登入，請在名單中按「重新啟用」。'); return; }
+  if(!confirm(`新增「${name}」（${email}）為「${STAFF_ROLE[role]}」？\n新增後，他可以用這個 Email 收驗證碼登入。`)) return;
+  const r = await fetch(`${SB_URL}/rest/v1/tada_staff`, {
+    method:'POST', headers:{...SB_HEADERS,'Prefer':'return=minimal'}, body:JSON.stringify({email, name, role, active:true}) });
+  if(!r.ok){ alert('新增失敗：'+await r.text()); return; }
+  document.getElementById('st-new-email').value=''; document.getElementById('st-new-name').value='';
+  staffStatus('✓ 已新增','#66bb6a'); await loadStaff();
 }
 
 // ── 報到機裝置管理 ──────────────────────────────────────────
@@ -2199,19 +2324,7 @@ const SESSION_NAMES = {1:'第一屆',2:'第二屆',3:'第三屆',4:'第四屆',5
 
 let memberRows = [];              // 直接讀寫 tada_members
 let memberVoteMap = null;         // 母號 → 第六屆可投票身分（null=載入失敗不顯示）
-let adminColReady = false;        // tada_members.admin_enabled 欄位是否已建立
 
-// 開通／取消會員的後台管理權限（供其以手機＋OTP登入）
-async function toggleMemberAdmin(id, on){
-  if(!adminColReady){ alert('尚未建立 admin_enabled 欄位。\n請先到 Supabase SQL Editor 執行 tada_admin_enabled.sql。'); return; }
-  const m = memberRows.find(x=>x.id===id);
-  if(on && !(m&&m.mobile)){ if(!confirm('此會員沒有填手機號碼，開通後仍需補上手機才能用手機登入。仍要開通嗎？')) return; }
-  if(on && !confirm(`開通「${m?m.name:''}」的後台管理權限？\n開通後，他可用手機（${m&&m.mobile?m.mobile:'未填'}）＋OTP 登入後台。`)) return;
-  const res = await fetch(`${SB_URL}/rest/v1/tada_members?id=eq.${id}`, {
-    method:'PATCH', headers:{...SB_HEADERS,'Prefer':'return=minimal'}, body:JSON.stringify({admin_enabled:on}) });
-  if(res.ok){ if(m) m.admin_enabled=on; renderMemberDir(); setSbStatus(on?'✓ 已開通後台管理':'已取消後台管理','#66bb6a'); }
-  else alert('更新失敗：'+await res.text());
-}
 let dirFilter = '', dirSession = '', dirType = '';
 let dirStatus = new Set();   // 會員狀態多選過濾
 let editingMemberId = null;
@@ -2368,9 +2481,6 @@ function memberMainRow(m, seq){
       <button class="btn btn-outline btn-sm" style="margin-left:4px;" onclick="openDetailModal('${m.id}')">詳細</button>
       ${email?`<button class="btn btn-outline btn-sm" style="margin-left:4px;color:var(--gold-lt);border-color:rgba(196,146,42,0.4);" onclick="openMemberMail('${m.id}')">✉ 寄信</button>`:''}
       <button class="btn btn-outline btn-sm" style="margin-left:4px;color:var(--gold-lt);border-color:rgba(196,146,42,0.4);" onclick="openReceipt('${m.id}')">🧾 收據</button>
-      ${m.admin_enabled
-        ? `<button class="btn btn-sm" style="margin-left:4px;background:rgba(46,125,50,0.2);color:#66bb6a;border:1px solid rgba(46,125,50,0.4);" onclick="toggleMemberAdmin('${m.id}',false)" title="已開通後台管理（手機：${escapeHtml(m.mobile||'未填')}），點擊取消">🔑 後台已開通</button>`
-        : `<button class="btn btn-outline btn-sm" style="margin-left:4px;" onclick="toggleMemberAdmin('${m.id}',true)" title="開通此會員以手機＋OTP登入後台">🔑 開通後台</button>`}
       <button class="btn btn-sm" style="background:rgba(192,57,43,0.15);color:#ef5350;border:1px solid rgba(192,57,43,0.3);margin-left:4px;" onclick="deleteMemberRow('${m.id}')">刪除</button>
     </td>
   </tr>`;
