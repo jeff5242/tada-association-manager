@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>活動出席調查｜TADA 台灣科技農企業發展協會</title>
+<meta name="description" content="TADA 台灣科技農企業發展協會活動出席調查：出席人數、出席人員與高鐵站接送。">
+<meta name="robots" content="noindex">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="../assets/liff-common.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh;padding:0 0 40px;}
+.top-bar{height:4px;background:linear-gradient(90deg,var(--green-mid),var(--gold),var(--gold-light),var(--gold),var(--green-mid));}
+.wrap{max-width:520px;margin:0 auto;padding:24px 20px;}
+.head{text-align:center;margin-bottom:22px;}
+.kick{font-size:11px;letter-spacing:0.3em;color:var(--gold);font-weight:600;margin-bottom:6px;}
+.title{font-family:'Noto Serif TC',serif;font-size:24px;font-weight:900;color:var(--green-deep);line-height:1.35;text-wrap:balance;}
+.sub{font-size:13px;color:var(--green-light);margin-top:8px;line-height:1.7;}
+.intro{font-size:13px;color:var(--ink);line-height:1.8;margin-top:12px;white-space:pre-line;text-align:left;}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(30,51,32,0.05);}
+.card-title{font-size:12px;letter-spacing:.18em;color:var(--gold);font-weight:700;margin-bottom:14px;}
+.field{margin-bottom:18px;}
+.field:last-child{margin-bottom:0;}
+.label{font-size:14px;font-weight:700;color:var(--green-deep);margin-bottom:9px;display:block;}
+.req{color:var(--red);}
+.seg{display:flex;gap:10px;}
+.seg button{flex:1;padding:13px;font-size:15px;font-family:inherit;font-weight:700;border:1.5px solid var(--line);background:#fff;color:var(--green-light);border-radius:8px;cursor:pointer;transition:all .15s;}
+.seg button.on-yes{border-color:var(--green-mid);background:var(--green-mid);color:#fff;}
+.seg button.on-no{border-color:var(--red);background:var(--red);color:#fff;}
+.stepper{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:8px;width:fit-content;overflow:hidden;}
+.stepper button{width:48px;height:48px;font-size:22px;background:var(--cream);border:none;color:var(--green-deep);cursor:pointer;font-family:inherit;}
+.stepper button:active{background:var(--line);}
+.stepper button:disabled{color:#c8c2b0;cursor:default;}
+.stepper output{display:flex;align-items:center;justify-content:center;width:64px;height:48px;border-left:1px solid var(--line);border-right:1px solid var(--line);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;}
+.hint{font-size:12px;color:var(--green-light);margin-top:6px;line-height:1.6;}
+input[type=text],input[type=tel],textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:16px;color:var(--ink);outline:none;background:#fff;}
+input:focus,textarea:focus{border-color:var(--gold);}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+textarea{resize:vertical;min-height:64px;}
+.names{display:flex;flex-direction:column;gap:8px;}
+.name-row{display:flex;align-items:center;gap:10px;}
+.name-row .no{flex:none;width:26px;height:26px;border-radius:50%;background:var(--cream);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--green-deep);display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;}
+.hide{display:none !important;}
+.submit{width:100%;padding:15px;font-size:16px;font-weight:700;font-family:inherit;background:var(--green-deep);color:var(--gold-light);border:none;border-radius:8px;cursor:pointer;letter-spacing:0.1em;transition:opacity .15s;}
+.submit:active{opacity:.85;}
+.submit:disabled{opacity:.5;}
+.state{text-align:center;padding:60px 20px;}
+.state .ic{font-size:56px;margin-bottom:16px;}
+.state .msg{font-size:17px;color:var(--green-deep);font-weight:700;line-height:1.7;}
+.state .sub2{font-size:14px;color:var(--green-light);margin-top:10px;line-height:1.8;}
+.summary{margin:18px auto 0;max-width:340px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px;line-height:1.9;}
+.summary b{color:var(--green-deep);}
+.loading{text-align:center;padding:80px 20px;color:var(--green-light);font-size:14px;}
+.err{background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.3);color:var(--red);font-size:14px;padding:12px;border-radius:8px;margin-bottom:14px;line-height:1.6;}
+.badge-edit{display:inline-block;font-size:12px;background:rgba(184,145,58,0.12);color:var(--gold);padding:3px 10px;border-radius:10px;}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+<div class="top-bar"></div>
+<div class="wrap">
+
+  <div id="loading" class="loading">載入中… 🐝</div>
+
+  <!-- 找不到活動／已截止 -->
+  <div id="state-view" class="state hide">
+    <div class="ic" id="state-ic">🌾</div>
+    <div class="msg" id="state-msg"></div>
+    <div class="sub2" id="state-sub"></div>
+  </div>
+
+  <!-- 表單 -->
+  <div id="form-view" class="hide">
+    <div class="head">
+      <div class="kick">活動出席調查</div>
+      <div class="title" id="ev-title"></div>
+      <div class="sub" id="ev-when"></div>
+      <div class="intro hide" id="ev-intro"></div>
+    </div>
+
+    <div id="edit-badge" class="hide" style="text-align:center;margin-bottom:14px;"><span class="badge-edit">您已回覆過，修改後再送出即可更新</span></div>
+    <div id="err-box"></div>
+
+    <div class="card">
+      <div class="card-title">聯絡人</div>
+      <div class="field">
+        <label class="label" for="contact-name">姓名 <span class="req">*</span></label>
+        <input type="text" id="contact-name" maxlength="40" autocomplete="name" placeholder="請輸入您的姓名">
+      </div>
+      <div class="field">
+        <label class="label" for="org">單位（選填）</label>
+        <input type="text" id="org" maxlength="80" autocomplete="organization" placeholder="公司／機構名稱">
+      </div>
+      <div class="field">
+        <label class="label" for="mobile">手機 <span class="req">*</span></label>
+        <input type="tel" id="mobile" inputmode="tel" autocomplete="tel" maxlength="14" placeholder="09XX-XXX-XXX">
+        <div class="hint">活動前聯繫與接送時使用</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">出席</div>
+      <div class="field">
+        <span class="label">是否出席</span>
+        <div class="seg">
+          <button type="button" id="btn-yes" onclick="setAttend(true)">✓ 會出席</button>
+          <button type="button" id="btn-no" onclick="setAttend(false)">✕ 無法出席</button>
+        </div>
+      </div>
+
+      <div id="attend-fields">
+        <div class="field">
+          <span class="label">出席人數（含本人）</span>
+          <div class="stepper">
+            <button type="button" id="hc-minus" aria-label="減少出席人數" onclick="setHeadcount(state.headcount-1)">−</button>
+            <output id="headcount" aria-live="polite">1</output>
+            <button type="button" id="hc-plus" aria-label="增加出席人數" onclick="setHeadcount(state.headcount+1)">＋</button>
+          </div>
+          <div class="hint" id="hc-hint"></div>
+        </div>
+        <div class="field">
+          <span class="label">出席人員姓名 <span class="req">*</span></span>
+          <div class="names" id="names"></div>
+          <div class="hint">每一位出席者各填一格，方便製作名牌與座位。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="hsr-card">
+      <div class="card-title">高鐵站接送</div>
+      <div class="field">
+        <span class="label" id="hsr-q"></span>
+        <div class="seg">
+          <button type="button" id="hsr-yes" onclick="setPickup(true)">需要接送</button>
+          <button type="button" id="hsr-no" onclick="setPickup(false)">不需要</button>
+        </div>
+      </div>
+      <div id="hsr-fields">
+        <div class="field">
+          <span class="label">接送人數</span>
+          <div class="stepper">
+            <button type="button" id="hsr-minus" aria-label="減少接送人數" onclick="setHsrCount(state.hsrCount-1)">−</button>
+            <output id="hsr-count" aria-live="polite">1</output>
+            <button type="button" id="hsr-plus" aria-label="增加接送人數" onclick="setHsrCount(state.hsrCount+1)">＋</button>
+          </div>
+          <div class="hint">不能多於出席人數。</div>
+        </div>
+        <div class="field">
+          <label class="label" for="hsr-arrival">抵達車次或時間 <span class="req">*</span></label>
+          <input type="text" id="hsr-arrival" maxlength="60" placeholder="例：0815 車次，09:42 抵達">
+          <div class="hint">還沒訂票時，先填預計抵達時間，之後可以回來修改。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label class="label" for="note">備註（選填）</label>
+        <textarea id="note" maxlength="300" placeholder="飲食需求、行動不便、想告訴協會的話…"></textarea>
+      </div>
+    </div>
+
+    <button type="button" class="submit" id="submit-btn" onclick="submitSurvey()">送出回覆</button>
+  </div>
+
+  <!-- 完成 -->
+  <div id="done-view" class="state hide">
+    <div class="ic" id="done-ic">🎉</div>
+    <div class="msg" id="done-msg"></div>
+    <div class="summary hide" id="done-summary"></div>
+    <div class="sub2">需要修改時，再開一次這個連結即可。</div>
+  </div>
+
+</div>
+
+<script>
+// LIFF ID 與 Supabase 設定集中在 ../assets/liff-common.js
+const SB_URL = window.TADA_SB_URL;
+const SB_HEADERS = window.tadaSbHeaders();
+const MIN_RID = 8;
+
+const state = {
+  event: null,
+  responderId: null,
+  inLine: false,
+  attending: true,
+  headcount: 1,
+  names: [''],
+  pickup: false,
+  hsrCount: 1,
+};
+
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+const digits = v => String(v || '').replace(/\D/g, '');
+
+function webResponderId(){
+  const KEY = 'tada_survey_webid';
+  let id = localStorage.getItem(KEY);
+  if(!id){
+    const rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+    id = 'web-' + rnd;
+    localStorage.setItem(KEY, id);
+  }
+  return id;
+}
+
+async function rpc(name, body){
+  const res = await fetch(`${SB_URL}/rest/v1/rpc/${name}`, { method:'POST', headers: SB_HEADERS, body: JSON.stringify(body) });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if(!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
+  return data;
+}
+
+function showState(ic, msg, sub){
+  $('state-ic').textContent = ic;
+  $('state-msg').textContent = msg;
+  $('state-sub').textContent = sub || '';
+  show('loading', false); show('form-view', false); show('state-view', true);
+}
+
+function showErr(msg){
+  const box = $('err-box');
+  box.innerHTML = '';
+  if(!msg) return;
+  const d = document.createElement('div');
+  d.className = 'err';
+  d.textContent = msg;
+  box.appendChild(d);
+  box.scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+/* ── 表單狀態 → 畫面 ─────────────────────────────── */
+function setAttend(v){
+  state.attending = v;
+  $('btn-yes').className = v ? 'on-yes' : '';
+  $('btn-no').className = v ? '' : 'on-no';
+  show('attend-fields', v);
+  show('hsr-card', v && !!state.event.hsr_station);
+}
+
+function setHeadcount(n){
+  const max = state.event.max_headcount;
+  state.headcount = Math.max(1, Math.min(max, n));
+  // 調整人數時保留已填的姓名，只增減尾端的格子
+  state.names = Array.from({ length: state.headcount }, (_, i) => state.names[i] || '');
+  if(state.hsrCount > state.headcount) state.hsrCount = state.headcount;
+  renderCounts();
+  renderNames();
+}
+
+function setPickup(v){
+  state.pickup = v;
+  $('hsr-yes').className = v ? 'on-yes' : '';
+  $('hsr-no').className = v ? '' : 'on-no';
+  show('hsr-fields', v);
+}
+
+function setHsrCount(n){
+  state.hsrCount = Math.max(1, Math.min(state.headcount, n));
+  renderCounts();
+}
+
+function renderCounts(){
+  const max = state.event.max_headcount;
+  $('headcount').textContent = state.headcount;
+  $('hc-minus').disabled = state.headcount <= 1;
+  $('hc-plus').disabled = state.headcount >= max;
+  $('hc-hint').textContent = `線上最多可登記 ${max} 位；超過請在備註說明。`;
+  $('hsr-count').textContent = state.hsrCount;
+  $('hsr-minus').disabled = state.hsrCount <= 1;
+  $('hsr-plus').disabled = state.hsrCount >= state.headcount;
+}
+
+function renderNames(){
+  const box = $('names');
+  box.innerHTML = '';
+  state.names.forEach((v, i) => {
+    const row = document.createElement('div');
+    row.className = 'name-row';
+    const no = document.createElement('span');
+    no.className = 'no';
+    no.textContent = i + 1;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 40;
+    input.value = v;
+    input.placeholder = i === 0 ? '第 1 位（通常是您本人）' : `第 ${i + 1} 位出席者姓名`;
+    input.setAttribute('aria-label', `第 ${i + 1} 位出席者姓名`);
+    input.addEventListener('input', e => { state.names[i] = e.target.value; });
+    row.append(no, input);
+    box.appendChild(row);
+  });
+}
+
+// 第 1 位出席者預設是聯絡人本人：聯絡人姓名改了，而第 1 格還是空的或跟著舊名字，就一起改
+let lastContactName = '';
+function syncFirstName(){
+  const now = $('contact-name').value.trim();
+  if(!state.names[0] || state.names[0] === lastContactName){
+    state.names[0] = now;
+    const first = $('names').querySelector('input');
+    if(first) first.value = now;
+  }
+  lastContactName = now;
+}
+
+function fillFromResponse(r){
+  $('contact-name').value = r.contact_name || '';
+  lastContactName = (r.contact_name || '').trim();
+  $('org').value = r.org || '';
+  $('mobile').value = r.mobile || '';
+  $('note').value = r.note || '';
+  if(r.attending && r.headcount > 0){
+    state.names = (r.attendee_names || []).slice();
+    setHeadcount(r.headcount);
+  }
+  setAttend(!!r.attending);
+  if(r.hsr_pickup){
+    state.hsrCount = r.hsr_count || 1;
+    $('hsr-arrival').value = r.hsr_arrival || '';
+  }
+  setPickup(!!r.hsr_pickup);
+  renderCounts();
+  show('edit-badge', true);
+}
+
+/* ── 初始化 ─────────────────────────────────────── */
+async function init(){
+  const code = new URLSearchParams(location.search).get('e') || '';
+  let ev;
+  try{ ev = await rpc('event_survey_info', { p_code: code }); }
+  catch(e){ showState('⚠️', '活動資料讀取失敗', '請稍後再開一次這個連結。（' + e.message + '）'); return; }
+  if(!ev){ showState('🔍', '找不到這場活動', '連結可能已失效，請向秘書處索取新的連結。'); return; }
+  state.event = ev;
+  document.title = `${ev.title}｜出席調查｜TADA`;
+  if(!ev.accepting){
+    showState('📮', `「${ev.title}」線上回覆已截止`, '如需新增或變更出席，請聯絡秘書處 0988-558246。');
+    return;
+  }
+
+  // LINE 內開啟 → 用 LINE userId 識別；一般瀏覽器 → 用這台裝置的識別碼（不強制登入）
+  const profile = await window.tadaInitLiffOptional('survey');
+  if(profile && profile.userId){
+    state.responderId = profile.userId;
+    state.inLine = true;
+    $('contact-name').value = profile.displayName || '';
+  } else {
+    state.responderId = webResponderId();
+  }
+
+  $('ev-title').textContent = ev.title;
+  $('ev-when').textContent = [ev.date_text, ev.venue].filter(Boolean).join('｜');
+  if(ev.intro){ $('ev-intro').textContent = ev.intro; show('ev-intro', true); }
+  if(ev.hsr_station) $('hsr-q').textContent = `需要從高鐵${ev.hsr_station}站接送到會場嗎？`;
+
+  setHeadcount(1);
+  setAttend(true);
+  setPickup(false);
+
+  let mine = null;
+  try{ mine = await rpc('event_survey_mine', { p_code: ev.code, p_responder: state.responderId }); }catch(e){}
+  if(mine){
+    fillFromResponse(mine);
+  } else if(state.inLine){
+    // 已綁定會員 → 帶入真實姓名與公司
+    try{
+      const b = await rpc('roster_bound', { p_user_id: state.responderId });
+      if(b && b.bound){
+        $('contact-name').value = b.name || $('contact-name').value;
+        if(b.company) $('org').value = b.company;
+      }
+    }catch(e){}
+  }
+  if(!mine){ lastContactName = ''; syncFirstName(); }
+  $('contact-name').addEventListener('input', syncFirstName);
+
+  show('loading', false);
+  show('form-view', true);
+}
+
+/* ── 送出 ───────────────────────────────────────── */
+function collect(){
+  const name = $('contact-name').value.trim();
+  if(!name) return { error:'請填寫聯絡人姓名。' };
+  const mobile = digits($('mobile').value);
+  if(!/^09\d{8}$/.test(mobile)) return { error:'手機號碼請填 09 開頭的 10 碼。' };
+  if(!state.responderId || state.responderId.length < MIN_RID) return { error:'頁面尚未載入完成，請重新開啟後再送出。' };
+
+  const payload = {
+    event_code: state.event.code,
+    responder_id: state.responderId,
+    contact_name: name,
+    org: $('org').value.trim(),
+    mobile,
+    attending: state.attending,
+    note: $('note').value.trim(),
+  };
+  if(!state.attending) return { payload };
+
+  const names = state.names.map(s => s.trim());
+  const blank = names.findIndex(s => !s);
+  if(blank >= 0) return { error:`請填寫第 ${blank + 1} 位出席者的姓名。` };
+  Object.assign(payload, { headcount: state.headcount, attendee_names: names });
+
+  if(state.event.hsr_station && state.pickup){
+    const arrival = $('hsr-arrival').value.trim();
+    if(!arrival) return { error:`請填寫抵達高鐵${state.event.hsr_station}站的車次或時間。` };
+    Object.assign(payload, { hsr_pickup: true, hsr_count: state.hsrCount, hsr_arrival: arrival });
+  }
+  return { payload };
+}
+
+function renderDone(p){
+  const ev = state.event;
+  $('done-ic').textContent = p.attending ? '🎉' : '🙏';
+  $('done-msg').textContent = p.attending ? '已收到您的出席回覆，謝謝！' : '已收到您的回覆，期待下次相聚。';
+  const box = $('done-summary');
+  box.innerHTML = '';
+  if(p.attending){
+    const lines = [
+      ['出席人數', `${p.headcount} 位`],
+      ['出席人員', p.attendee_names.join('、')],
+    ];
+    if(ev.hsr_station){
+      lines.push(['高鐵接送', p.hsr_pickup ? `${p.hsr_count} 位，${p.hsr_arrival}` : '不需要']);
+    }
+    lines.forEach(([k, v]) => {
+      const row = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = k + '：';
+      row.append(b, document.createTextNode(v));
+      box.appendChild(row);
+    });
+    show('done-summary', true);
+  }
+  show('form-view', false);
+  show('done-view', true);
+}
+
+async function submitSurvey(){
+  showErr('');
+  const { payload, error } = collect();
+  if(error){ showErr(error); return; }
+  const btn = $('submit-btn');
+  btn.disabled = true; btn.textContent = '送出中…';
+  try{
+    await rpc('event_survey_submit', { p: payload });
+    renderDone(payload);
+  }catch(e){
+    showErr('送出失敗：' + e.message);
+    btn.disabled = false; btn.textContent = '送出回覆';
+  }
+}
+
+init();
+</script>
+<script>window.tadaBackLink && tadaBackLink();</script>
+</body>
+</html>

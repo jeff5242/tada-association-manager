@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出席調查統計｜TADA</title>
+<meta name="robots" content="noindex">
+<script src="/assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh;}
+.top-bar{height:4px;background:linear-gradient(90deg,var(--green-mid),var(--gold),var(--gold-light),var(--gold),var(--green-mid));}
+#app{max-width:1100px;margin:0 auto;padding:22px 18px 48px;display:none;}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;}
+h1{font-family:'Noto Serif TC',serif;font-size:22px;color:var(--green-deep);}
+.sub{font-size:13px;color:var(--green-light);margin-top:4px;}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+select,button{font-family:inherit;font-size:14px;padding:9px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);}
+button{cursor:pointer;font-weight:700;color:var(--green-deep);}
+button.primary{background:var(--green-deep);color:var(--gold-light);border-color:var(--green-deep);}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px;}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
+.stat .k{font-size:12px;color:var(--green-light);letter-spacing:.06em;}
+.stat .v{font-size:28px;font-weight:700;color:var(--green-deep);font-variant-numeric:tabular-nums;margin-top:2px;}
+.stat .v small{font-size:13px;font-weight:500;color:var(--green-light);margin-left:4px;}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:18px;}
+.panel h2{font-size:14px;color:var(--green-deep);padding:12px 16px;border-bottom:1px solid var(--line);}
+.scroll{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #f0ead9;vertical-align:top;}
+th{font-size:12px;color:var(--green-light);font-weight:700;white-space:nowrap;background:#fcfaf4;}
+td.num{text-align:right;font-variant-numeric:tabular-nums;}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;white-space:nowrap;}
+.pill.yes{background:rgba(45,82,53,.12);color:var(--green-mid);}
+.pill.no{background:rgba(192,57,43,.1);color:var(--red);}
+.pill.hsr{background:rgba(184,145,58,.16);color:#7a5c14;}
+.empty{padding:28px;text-align:center;color:var(--green-light);font-size:14px;}
+.err{background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.3);color:var(--red);font-size:14px;padding:12px;border-radius:8px;margin-bottom:14px;}
+.muted{color:var(--green-light);}
+</style>
+</head>
+<body>
+<div class="top-bar"></div>
+<div id="app">
+  <header>
+    <div>
+      <h1 id="ev-title">出席調查統計</h1>
+      <div class="sub" id="ev-sub"></div>
+    </div>
+    <div class="tools">
+      <select id="ev-select" aria-label="選擇活動"></select>
+      <button type="button" onclick="loadResponses()">重新整理</button>
+      <button type="button" class="primary" onclick="downloadCsv()">下載 CSV</button>
+    </div>
+  </header>
+
+  <div id="err-box"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">回覆</div><div class="v" id="s-replies">0</div></div>
+    <div class="stat"><div class="k">出席人數合計</div><div class="v" id="s-heads">0</div></div>
+    <div class="stat"><div class="k">無法出席</div><div class="v" id="s-decline">0</div></div>
+    <div class="stat" id="s-hsr-box"><div class="k">高鐵接送人數</div><div class="v" id="s-hsr">0</div></div>
+  </div>
+
+  <div class="panel" id="hsr-panel">
+    <h2 id="hsr-title">高鐵接送名單（依抵達車次或時間排序）</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>抵達車次或時間</th><th class="num">人數</th><th>聯絡人</th><th>手機</th><th>出席人員</th></tr></thead>
+      <tbody id="hsr-body"></tbody>
+    </table></div>
+  </div>
+
+  <div class="panel">
+    <h2>全部回覆</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>聯絡人</th><th>單位</th><th>手機</th><th>出席</th><th class="num">人數</th><th>出席人員</th><th>高鐵接送</th><th>備註</th><th>最後更新</th></tr></thead>
+      <tbody id="all-body"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+const SB_URL = window.TADA_SB_URL;
+const H = window.TADA_SB_HEADERS;   // 帶登入者權杖；RLS 只放行 staff／admin
+let events = [];
+let rows = [];
+
+const $ = id => document.getElementById(id);
+const fmtTime = t => new Date(t).toLocaleString('zh-TW', { timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+const current = () => events.find(e => e.code === $('ev-select').value);
+
+function showErr(msg){
+  $('err-box').innerHTML = '';
+  if(!msg) return;
+  const d = document.createElement('div'); d.className = 'err'; d.textContent = msg;
+  $('err-box').appendChild(d);
+}
+
+async function getJson(path){
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: H });
+  if(!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
+  return r.json();
+}
+
+function cell(tr, text, cls){
+  const td = document.createElement('td');
+  if(cls) td.className = cls;
+  if(text instanceof Node) td.appendChild(text); else td.textContent = text ?? '';
+  tr.appendChild(td);
+}
+function pill(text, cls){ const s = document.createElement('span'); s.className = 'pill ' + cls; s.textContent = text; return s; }
+function emptyRow(tbody, cols, msg){
+  const tr = document.createElement('tr'); const td = document.createElement('td');
+  td.colSpan = cols; td.className = 'empty'; td.textContent = msg; tr.appendChild(td); tbody.appendChild(tr);
+}
+
+async function loadEvents(){
+  events = await getJson('tada_event_surveys?select=code,title,date_text,venue,hsr_station,is_open,deadline&order=created_at.desc');
+  const sel = $('ev-select');
+  sel.innerHTML = '';
+  events.forEach(e => {
+    const o = document.createElement('option');
+    o.value = e.code; o.textContent = (e.is_open ? '' : '［已關閉］') + e.title;
+    sel.appendChild(o);
+  });
+  const want = new URLSearchParams(location.search).get('e');
+  if(want && events.some(e => e.code === want)) sel.value = want;
+  sel.onchange = loadResponses;
+}
+
+async function loadResponses(){
+  showErr('');
+  const ev = current();
+  if(!ev){ showErr('目前沒有任何活動。請先在 tada_event_surveys 新增一場活動。'); return; }
+  $('ev-title').textContent = ev.title;
+  $('ev-sub').textContent = [ev.date_text, ev.venue, ev.is_open ? '回覆開放中' : '回覆已關閉'].filter(Boolean).join('｜');
+  try{
+    rows = await getJson(`tada_event_survey_responses?event_code=eq.${encodeURIComponent(ev.code)}&select=*&order=updated_at.desc`);
+  }catch(e){ showErr('讀取回覆失敗：' + e.message); return; }
+  render(ev);
+}
+
+// 抵達欄是自由填寫（「0815 車次 09:42」「10 點左右」），依文字裡第一個「時:分」排序；
+// 找不到時間的排在最後，同時間再比文字
+function arrivalMinutes(text){
+  const m = String(text || '').match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+  return m ? (+m[1]) * 60 + (+m[2]) : Infinity;
+}
+function byArrival(a, b){
+  return (arrivalMinutes(a.hsr_arrival) - arrivalMinutes(b.hsr_arrival)) || a.hsr_arrival.localeCompare(b.hsr_arrival, 'zh-TW');
+}
+
+function render(ev){
+  const going = rows.filter(r => r.attending);
+  const pickups = going.filter(r => r.hsr_pickup).sort(byArrival);
+  $('s-replies').textContent = rows.length;
+  $('s-heads').innerHTML = '';
+  $('s-heads').append(document.createTextNode(going.reduce((n, r) => n + r.headcount, 0)));
+  const small = document.createElement('small'); small.textContent = `／${going.length} 筆`; $('s-heads').appendChild(small);
+  $('s-decline').textContent = rows.length - going.length;
+  $('s-hsr').textContent = pickups.reduce((n, r) => n + r.hsr_count, 0);
+  $('s-hsr-box').style.display = ev.hsr_station ? '' : 'none';
+  $('hsr-panel').style.display = ev.hsr_station ? '' : 'none';
+  if(ev.hsr_station) $('hsr-title').textContent = `高鐵${ev.hsr_station}站接送名單（依抵達車次或時間排序）`;
+
+  const hb = $('hsr-body'); hb.innerHTML = '';
+  if(!pickups.length) emptyRow(hb, 5, '目前沒有人需要接送。');
+  pickups.forEach(r => {
+    const tr = document.createElement('tr');
+    cell(tr, r.hsr_arrival); cell(tr, r.hsr_count, 'num'); cell(tr, r.contact_name); cell(tr, r.mobile); cell(tr, r.attendee_names.join('、'));
+    hb.appendChild(tr);
+  });
+
+  const ab = $('all-body'); ab.innerHTML = '';
+  if(!rows.length) emptyRow(ab, 9, '還沒有人回覆。');
+  rows.forEach(r => {
+    const tr = document.createElement('tr');
+    cell(tr, r.contact_name); cell(tr, r.org || ''); cell(tr, r.mobile);
+    cell(tr, pill(r.attending ? '出席' : '無法出席', r.attending ? 'yes' : 'no'));
+    cell(tr, r.attending ? r.headcount : '', 'num');
+    cell(tr, r.attendee_names.join('、'));
+    cell(tr, r.hsr_pickup ? pill(`${r.hsr_count} 位｜${r.hsr_arrival}`, 'hsr') : (ev.hsr_station && r.attending ? '不需要' : ''));
+    cell(tr, r.note || '');
+    cell(tr, fmtTime(r.updated_at), 'muted');
+    ab.appendChild(tr);
+  });
+}
+
+// Excel 開啟時：前面加 BOM 才不會亂碼；手機號碼包成 ="09…" 保留開頭的 0；
+// 開頭是 = + - @ 的文字前面加 ' 防止被當公式
+function csvCell(v){
+  let s = String(v ?? '');
+  if(/^[=+\-@]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function downloadCsv(){
+  const ev = current();
+  if(!ev) return;
+  const head = ['聯絡人','單位','手機','是否出席','出席人數','出席人員','需要高鐵接送','接送人數','抵達車次或時間','備註','最後更新'];
+  const lines = [head.map(csvCell).join(',')];
+  rows.forEach(r => lines.push([
+    csvCell(r.contact_name), csvCell(r.org), `="${r.mobile}"`, csvCell(r.attending ? '出席' : '無法出席'),
+    r.headcount, csvCell(r.attendee_names.join('、')), csvCell(r.hsr_pickup ? '需要' : ''), r.hsr_pickup ? r.hsr_count : '',
+    csvCell(r.hsr_arrival), csvCell(r.note), csvCell(fmtTime(r.updated_at)),
+  ].join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${ev.title}_出席調查_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+TadaAuth.gate({ need:'staff', title:'出席調查統計' }).then(async () => {
+  $('app').style.display = 'block';
+  try{ await loadEvents(); await loadResponses(); }
+  catch(e){ showErr('讀取失敗：' + e.message); }
+});
+</script>
+</body>
+</html>
