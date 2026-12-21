@@ -41,6 +41,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
 .empty{padding:28px;text-align:center;color:var(--green-light);font-size:14px;}
 .err{background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.3);color:var(--red);font-size:14px;padding:12px;border-radius:8px;margin-bottom:14px;}
 .muted{color:var(--green-light);}
+.hide{display:none !important;}
+.pending{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;}
+.pending span{font-size:13px;padding:5px 12px;border-radius:99px;background:var(--cream);border:1px solid var(--line);}
+.pending span small{color:var(--green-light);margin-left:4px;}
+.pill.ok{background:rgba(45,82,53,.12);color:var(--green-mid);margin-left:6px;}
+.pill.warn{background:rgba(184,145,58,.16);color:#7a5c14;margin-left:6px;}
 </style>
 </head>
 <body>
@@ -65,6 +71,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
     <div class="stat"><div class="k">出席人數合計</div><div class="v" id="s-heads">0</div></div>
     <div class="stat"><div class="k">無法出席</div><div class="v" id="s-decline">0</div></div>
     <div class="stat" id="s-hsr-box"><div class="k">高鐵接送人數</div><div class="v" id="s-hsr">0</div></div>
+    <div class="stat hide" id="s-roster-box"><div class="k">名單已回覆</div><div class="v" id="s-roster">0</div></div>
+  </div>
+
+  <div class="panel hide" id="pending-panel">
+    <h2 id="pending-title">尚未回覆</h2>
+    <div class="pending" id="pending-list"></div>
   </div>
 
   <div class="panel" id="hsr-panel">
@@ -78,7 +90,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
   <div class="panel">
     <h2>全部回覆</h2>
     <div class="scroll"><table>
-      <thead><tr><th>聯絡人</th><th>單位</th><th>手機</th><th>出席</th><th class="num">人數</th><th>出席人員</th><th>高鐵接送</th><th>備註</th><th>最後更新</th></tr></thead>
+      <thead><tr><th>回覆人</th><th>LINE 暱稱</th><th>單位</th><th>手機</th><th>出席</th><th class="num">人數</th><th>出席人員</th><th>高鐵接送</th><th>備註</th><th>最後更新</th></tr></thead>
       <tbody id="all-body"></tbody>
     </table></div>
   </div>
@@ -89,6 +101,7 @@ const SB_URL = window.TADA_SB_URL;
 const H = window.TADA_SB_HEADERS;   // 帶登入者權杖；RLS 只放行 staff／admin
 let events = [];
 let rows = [];
+let roster = [];
 
 const $ = id => document.getElementById(id);
 const fmtTime = t => new Date(t).toLocaleString('zh-TW', { timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
@@ -140,7 +153,10 @@ async function loadResponses(){
   $('ev-title').textContent = ev.title;
   $('ev-sub').textContent = [ev.date_text, ev.venue, ev.is_open ? '回覆開放中' : '回覆已關閉'].filter(Boolean).join('｜');
   try{
-    rows = await getJson(`tada_event_survey_responses?event_code=eq.${encodeURIComponent(ev.code)}&select=*&order=updated_at.desc`);
+    [rows, roster] = await Promise.all([
+      getJson(`tada_event_survey_responses?event_code=eq.${encodeURIComponent(ev.code)}&select=*&order=updated_at.desc`),
+      getJson(`tada_event_survey_roster?event_code=eq.${encodeURIComponent(ev.code)}&select=name,role,sort&order=sort`).catch(() => []),
+    ]);
   }catch(e){ showErr('讀取回覆失敗：' + e.message); return; }
   render(ev);
 }
@@ -172,15 +188,33 @@ function render(ev){
   if(!pickups.length) emptyRow(hb, 5, '目前沒有人需要接送。');
   pickups.forEach(r => {
     const tr = document.createElement('tr');
-    cell(tr, r.hsr_arrival); cell(tr, r.hsr_count, 'num'); cell(tr, r.contact_name); cell(tr, r.mobile); cell(tr, r.attendee_names.join('、'));
+    cell(tr, r.hsr_arrival); cell(tr, r.hsr_count, 'num'); cell(tr, r.contact_name); cell(tr, r.mobile || ''); cell(tr, r.attendee_names.join('、'));
     hb.appendChild(tr);
   });
 
+  // 名單：誰還沒回
+  const replied = new Set(rows.map(r => r.roster_name).filter(Boolean));
+  const pending = roster.filter(p => !replied.has(p.name));
+  $('s-roster-box').classList.toggle('hide', !roster.length);
+  $('s-roster').textContent = `${roster.length - pending.length}／${roster.length}`;
+  $('pending-panel').classList.toggle('hide', !roster.length);
+  $('pending-title').textContent = `尚未回覆（${pending.length} 位）`;
+  const pl = $('pending-list'); pl.innerHTML = '';
+  if(roster.length && !pending.length){ const d = document.createElement('div'); d.className = 'muted'; d.textContent = '名單上的人都回覆了。'; pl.appendChild(d); }
+  pending.forEach(p => {
+    const sp = document.createElement('span'); sp.textContent = p.name;
+    if(p.role){ const sm = document.createElement('small'); sm.textContent = p.role; sp.appendChild(sm); }
+    pl.appendChild(sp);
+  });
+
   const ab = $('all-body'); ab.innerHTML = '';
-  if(!rows.length) emptyRow(ab, 9, '還沒有人回覆。');
+  if(!rows.length) emptyRow(ab, 11, '還沒有人回覆。');
   rows.forEach(r => {
     const tr = document.createElement('tr');
-    cell(tr, r.contact_name); cell(tr, r.org || ''); cell(tr, r.mobile);
+    const who = document.createElement('span');
+    who.append(document.createTextNode(r.contact_name));
+    if(r.roster_name) who.append(r.verified ? pill('已驗證', 'ok') : pill('未驗證', 'warn'));
+    cell(tr, who); cell(tr, r.line_display_name || ''); cell(tr, r.org || ''); cell(tr, r.mobile || '');
     cell(tr, pill(r.attending ? '出席' : '無法出席', r.attending ? 'yes' : 'no'));
     cell(tr, r.attending ? r.headcount : '', 'num');
     cell(tr, r.attendee_names.join('、'));
@@ -201,10 +235,11 @@ function csvCell(v){
 function downloadCsv(){
   const ev = current();
   if(!ev) return;
-  const head = ['聯絡人','單位','手機','是否出席','出席人數','出席人員','需要高鐵接送','接送人數','抵達車次或時間','備註','最後更新'];
+  const head = ['回覆人','名單驗證','LINE 暱稱','單位','手機','是否出席','出席人數','出席人員','需要高鐵接送','接送人數','抵達車次或時間','備註','最後更新'];
   const lines = [head.map(csvCell).join(',')];
   rows.forEach(r => lines.push([
-    csvCell(r.contact_name), csvCell(r.org), `="${r.mobile}"`, csvCell(r.attending ? '出席' : '無法出席'),
+    csvCell(r.contact_name), csvCell(r.roster_name ? (r.verified ? '已驗證' : '未驗證') : '不在名單'), csvCell(r.line_display_name),
+    csvCell(r.org), r.mobile ? `="${r.mobile}"` : '', csvCell(r.attending ? '出席' : '無法出席'),
     r.headcount, csvCell(r.attendee_names.join('、')), csvCell(r.hsr_pickup ? '需要' : ''), r.hsr_pickup ? r.hsr_count : '',
     csvCell(r.hsr_arrival), csvCell(r.note), csvCell(fmtTime(r.updated_at)),
   ].join(',')));

@@ -57,6 +57,19 @@ textarea{resize:vertical;min-height:64px;}
 .err{background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.3);color:var(--red);font-size:14px;padding:12px;border-radius:8px;margin-bottom:14px;line-height:1.6;}
 .badge-edit{display:inline-block;font-size:12px;background:rgba(184,145,58,0.12);color:var(--gold);padding:3px 10px;border-radius:10px;}
 @media (prefers-reduced-motion: reduce){*{transition:none !important;}}
+select{width:100%;padding:12px 38px 12px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235a8a60' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;appearance:none;-webkit-appearance:none;outline:none;}
+select:focus{border-color:var(--gold);}
+.name-row .name-fields{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.verify{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--green-deep);}
+.verify .mask{letter-spacing:.04em;white-space:nowrap;}
+.verify input{width:88px;text-align:center;font-size:20px;font-weight:700;letter-spacing:.3em;}
+.ok-note{font-size:13px;color:var(--green-mid);font-weight:700;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.chips button{font-family:inherit;font-size:14px;padding:8px 14px;border-radius:99px;border:1.5px solid var(--line);background:#fff;color:var(--green-deep);cursor:pointer;transition:all .15s;}
+.chips button[aria-pressed="true"]{background:var(--green-mid);border-color:var(--green-mid);color:#fff;}
+.share{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.6;color:var(--green-deep);background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;cursor:pointer;}
+.share input{width:20px;height:20px;margin-top:2px;accent-color:var(--green-mid);flex:none;}
+.line-who{font-size:12px;color:var(--green-light);text-align:center;margin:-8px 0 16px;}
 </style>
 </head>
 <body>
@@ -81,23 +94,45 @@ textarea{resize:vertical;min-height:64px;}
       <div class="intro hide" id="ev-intro"></div>
     </div>
 
+    <div id="line-who" class="line-who hide"></div>
     <div id="edit-badge" class="hide" style="text-align:center;margin-bottom:14px;"><span class="badge-edit">您已回覆過，修改後再送出即可更新</span></div>
     <div id="err-box"></div>
 
     <div class="card">
-      <div class="card-title">聯絡人</div>
-      <div class="field">
-        <label class="label" for="contact-name">姓名 <span class="req">*</span></label>
-        <input type="text" id="contact-name" maxlength="40" autocomplete="name" placeholder="請輸入您的姓名">
+      <div class="card-title">回覆人</div>
+
+      <!-- 名單制：從名單選自己 -->
+      <div id="roster-fields" class="hide">
+        <div class="field">
+          <label class="label" for="who">您是哪一位？ <span class="req">*</span></label>
+          <select id="who" onchange="onWhoChange()"></select>
+        </div>
+        <div class="field hide" id="verify-field">
+          <span class="label">請輸入手機後三碼驗證 <span class="req">*</span></span>
+          <div class="verify">
+            <span class="mask" id="verify-mask"></span>
+            <input type="tel" id="last3" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="手機後三碼" placeholder="___">
+          </div>
+          <div class="hint">和協會會員名冊登記的手機比對，只用來確認是您本人。</div>
+        </div>
+        <div class="field hide" id="verified-field"><span class="ok-note">✓ 已驗證</span></div>
       </div>
-      <div class="field">
-        <label class="label" for="org">單位（選填）</label>
-        <input type="text" id="org" maxlength="80" autocomplete="organization" placeholder="公司／機構名稱">
+
+      <!-- 一般欄位：沒有名單，或選了「不在名單上」 -->
+      <div id="free-fields">
+        <div class="field">
+          <label class="label" for="contact-name">姓名 <span class="req">*</span></label>
+          <input type="text" id="contact-name" maxlength="40" autocomplete="name" placeholder="請輸入您的姓名">
+        </div>
+        <div class="field">
+          <label class="label" for="org">單位（選填）</label>
+          <input type="text" id="org" maxlength="80" autocomplete="organization" placeholder="公司／機構名稱">
+        </div>
       </div>
-      <div class="field">
-        <label class="label" for="mobile">手機 <span class="req">*</span></label>
+      <div class="field" id="mobile-field">
+        <label class="label" for="mobile">手機 <span class="req" id="mobile-req">*</span><span id="mobile-opt" class="hide">（選填）</span></label>
         <input type="tel" id="mobile" inputmode="tel" autocomplete="tel" maxlength="14" placeholder="09XX-XXX-XXX">
-        <div class="hint">活動前聯繫與接送時使用</div>
+        <div class="hint" id="mobile-hint">活動前聯繫與接送時使用</div>
       </div>
     </div>
 
@@ -124,7 +159,7 @@ textarea{resize:vertical;min-height:64px;}
         <div class="field">
           <span class="label">出席人員姓名 <span class="req">*</span></span>
           <div class="names" id="names"></div>
-          <div class="hint">每一位出席者各填一格，方便製作名牌與座位。</div>
+          <div class="hint" id="names-hint">每一位出席者各填一格，方便製作名牌與座位。</div>
         </div>
       </div>
     </div>
@@ -159,10 +194,15 @@ textarea{resize:vertical;min-height:64px;}
     <div class="card">
       <div class="field">
         <label class="label" for="note">備註（選填）</label>
-        <textarea id="note" maxlength="300" placeholder="飲食需求、行動不便、想告訴協會的話…"></textarea>
+        <div class="chips" id="note-chips" role="group" aria-label="常用備註，點一下加入"></div>
+        <textarea id="note" maxlength="300" placeholder="點上方常用選項，或自行輸入…"></textarea>
       </div>
     </div>
 
+    <label class="share hide" id="share-box">
+      <input type="checkbox" id="share-group" checked>
+      <span>送出後在這個聊天室回報我的回覆，並附上目前的出席統計</span>
+    </label>
     <button type="button" class="submit" id="submit-btn" onclick="submitSurvey()">送出回覆</button>
   </div>
 
@@ -171,6 +211,8 @@ textarea{resize:vertical;min-height:64px;}
     <div class="ic" id="done-ic">🎉</div>
     <div class="msg" id="done-msg"></div>
     <div class="summary hide" id="done-summary"></div>
+    <div class="summary hide" id="done-stats"></div>
+    <div class="sub2" id="share-status"></div>
     <div class="sub2">需要修改時，再開一次這個連結即可。</div>
   </div>
 
@@ -181,11 +223,15 @@ textarea{resize:vertical;min-height:64px;}
 const SB_URL = window.TADA_SB_URL;
 const SB_HEADERS = window.tadaSbHeaders();
 const MIN_RID = 8;
+const OTHER = '__other__';           // 下拉選單的「不在名單上」
+const LOGIN_ATTEMPT_KEY = 'tada_survey_login_attempt';
 
 const state = {
   event: null,
+  roster: [],          // [{name, role, mobile_hint, has_mobile}]；空陣列＝一般表單
   responderId: null,
-  inLine: false,
+  lineName: null,      // LINE 暱稱，送出時一併記錄
+  verifiedAs: null,    // 先前已驗證過的名單姓名（修改回覆時免再輸入後三碼）
   attending: true,
   headcount: 1,
   names: [''],
@@ -196,6 +242,9 @@ const state = {
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle('hide', !on);
 const digits = v => String(v || '').replace(/\D/g, '');
+const rosterMode = () => state.roster.length > 0;
+const inRoster = name => state.roster.some(r => r.name === name);
+const rosterEntry = name => state.roster.find(r => r.name === name);
 
 function webResponderId(){
   const KEY = 'tada_survey_webid';
@@ -234,7 +283,167 @@ function showErr(msg){
   box.scrollIntoView({ behavior:'smooth', block:'center' });
 }
 
-/* ── 表單狀態 → 畫面 ─────────────────────────────── */
+/* ── LINE 登入：要記錄用哪個 LINE 帳號回報，所以盡量取得暱稱 ──────────
+   LIFF ID 未設定、或登入失敗 → 以一般網頁模式繼續，不會卡在空白頁。 */
+function eventCodeFromUrl(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('e')) return q.get('e');
+  // 從 https://liff.line.me/{id}?e=xxx 進來，LIFF 初始化前參數包在 liff.state 裡
+  const ls = q.get('liff.state');
+  if(ls){
+    try{ return new URLSearchParams(decodeURIComponent(ls).replace(/^[^?]*\?/, '')).get('e') || ''; }catch(e){}
+  }
+  return '';
+}
+
+async function initLine(code){
+  const liffId = (window.TADA_LIFF_IDS || {}).survey;
+  if(!liffId || !window.liff) return null;
+  try{ await liff.init({ liffId }); }catch(e){ return null; }
+  if(!liff.isLoggedIn()){
+    if(sessionStorage.getItem(LOGIN_ATTEMPT_KEY)){
+      sessionStorage.removeItem(LOGIN_ATTEMPT_KEY);
+      return null;                       // 登入沒成功，不再重試，避免無限迴圈
+    }
+    sessionStorage.setItem(LOGIN_ATTEMPT_KEY, '1');
+    // 回跳網址只帶我們自己的 e 參數，不帶 LINE 的 code/state
+    liff.login({ redirectUri: location.origin + location.pathname + (code ? '?e=' + encodeURIComponent(code) : '') });
+    return new Promise(() => {});        // 頁面即將跳轉
+  }
+  sessionStorage.removeItem(LOGIN_ATTEMPT_KEY);
+  try{ return await liff.getProfile(); }catch(e){ return null; }
+}
+
+/* ── 群組回報：用填寫者自己的 LINE 帳號，在開啟表單的聊天室發一則訊息 ──
+   需要 LIFF app 勾選 chat_message.write，而且要從聊天室裡的連結開啟。 */
+function canShareToChat(){
+  try{
+    if(!window.liff || !liff.isInClient()) return false;
+    const ctx = liff.getContext && liff.getContext();
+    return !!ctx && ['group', 'room', 'utou'].includes(ctx.type);
+  }catch(e){ return false; }
+}
+
+function surveyLink(){
+  try{ if(window.liff && liff.id) return `https://liff.line.me/${liff.id}?e=${encodeURIComponent(state.event.code)}`; }catch(e){}
+  return `${location.origin}${location.pathname}?e=${encodeURIComponent(state.event.code)}`;
+}
+
+function reportText(p, stats){
+  const ev = state.event;
+  const who = p.roster_name || p.contact_name;
+  const lines = [`【出席回覆】${ev.title}`];
+  if(p.attending){
+    lines.push(`${who}：出席 ${p.headcount} 位（${p.attendee_names.join('、')}）`);
+    if(ev.hsr_station) lines.push(p.hsr_pickup ? `高鐵${ev.hsr_station}站接送 ${p.hsr_count} 位，${p.hsr_arrival}` : '不需要高鐵接送');
+  } else {
+    lines.push(`${who}：無法出席`);
+  }
+  if(stats) lines.push('', ...statsLines(stats));
+  lines.push('', `還沒回覆的請點：${surveyLink()}`);
+  return lines.join('\n');
+}
+
+function statsLines(st){
+  const ev = state.event;
+  const out = ['目前統計'];
+  if(st.roster_total > 0) out.push(`理監事已回覆 ${st.roster_replied}／${st.roster_total} 位`);
+  out.push(`出席 ${st.headcount} 人（${st.attending} 筆回覆）｜無法出席 ${st.declined} 位`);
+  if(ev.hsr_station) out.push(`高鐵${ev.hsr_station}站接送 ${st.hsr_count} 人`);
+  return out;
+}
+
+async function shareToChat(p, stats){
+  if(!canShareToChat() || !$('share-group').checked) return null;
+  try{
+    await liff.sendMessages([{ type:'text', text: reportText(p, stats).slice(0, 4900) }]);
+    return '✓ 已在聊天室回報你的回覆與目前統計。';
+  }catch(e){
+    return '未能在聊天室回報（' + (e.message || e) + '）。回覆本身已送出。';
+  }
+}
+
+/* ── 備註常用選項：點一下加進備註，再點一下拿掉；各項用「、」分隔 ── */
+const DEFAULT_NOTE_CHIPS = ['素食', '會晚到', '會提早離開', '自行開車'];
+const SEP = '、';
+const noteParts = () => $('note').value.split(SEP).map(t => t.trim()).filter(Boolean);
+
+function renderNoteChips(){
+  const box = $('note-chips');
+  box.innerHTML = '';
+  const chips = (state.event.note_chips && state.event.note_chips.length) ? state.event.note_chips : DEFAULT_NOTE_CHIPS;
+  chips.forEach(label => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.dataset.chip = label;
+    b.addEventListener('click', () => toggleNoteChip(label));
+    box.appendChild(b);
+  });
+  syncNoteChips();
+}
+
+function toggleNoteChip(label){
+  const parts = noteParts();
+  const next = parts.includes(label) ? parts.filter(t => t !== label) : [...parts, label];
+  $('note').value = next.join(SEP);
+  syncNoteChips();
+}
+
+function syncNoteChips(){
+  const parts = noteParts();
+  $('note-chips').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(parts.includes(b.dataset.chip))));
+}
+
+/* ── 回覆人 ─────────────────────────────────────── */
+function buildWhoOptions(){
+  const sel = $('who');
+  sel.innerHTML = '';
+  const ph = new Option('請選擇您的姓名', '');
+  ph.disabled = true; ph.selected = true;
+  sel.add(ph);
+  state.roster.forEach(r => sel.add(new Option(r.role ? `${r.role}｜${r.name}` : r.name, r.name)));
+  sel.add(new Option('我不在名單上（列席貴賓、代理人等）', OTHER));
+}
+
+function maskFor(r){
+  return r.mobile_hint ? `${r.mobile_hint.slice(0, 4)}-•••-` : '登記手機的最後 3 碼：';
+}
+
+function contactName(){
+  if(!rosterMode()) return $('contact-name').value.trim();
+  const v = $('who').value;
+  return v && v !== OTHER ? v : $('contact-name').value.trim();
+}
+
+function onWhoChange(){
+  const v = $('who').value;
+  const r = rosterEntry(v);
+  const other = v === OTHER;
+  const alreadyVerified = r && state.verifiedAs === r.name;
+  show('free-fields', other);
+  show('verify-field', !!r && r.has_mobile && !alreadyVerified);
+  show('verified-field', !!alreadyVerified);
+  if(r && r.has_mobile && !alreadyVerified) $('verify-mask').textContent = maskFor(r);
+  // 手機：名冊有手機的人由名冊帶入，不必填；名冊沒手機的人選填；不在名單上必填
+  show('mobile-field', other || (!!r && !r.has_mobile));
+  show('mobile-req', other); show('mobile-opt', !!r && !r.has_mobile);
+  $('mobile-hint').textContent = (r && !r.has_mobile) ? '會員名冊沒有您的手機，免驗證；留手機方便活動前聯繫。' : '活動前聯繫與接送時使用';
+  syncFirstName();
+}
+
+// 第 1 位出席者預設是回覆人本人：回覆人改了，而第 1 格還是空的或跟著舊名字，就一起改
+let lastContactName = '';
+function syncFirstName(){
+  const now = contactName();
+  if(!state.names[0] || state.names[0] === lastContactName){
+    state.names[0] = now;
+    renderNames();
+  }
+  lastContactName = now;
+}
+
+/* ── 出席 ───────────────────────────────────────── */
 function setAttend(v){
   state.attending = v;
   $('btn-yes').className = v ? 'on-yes' : '';
@@ -276,6 +485,41 @@ function renderCounts(){
   $('hsr-plus').disabled = state.hsrCount >= state.headcount;
 }
 
+function nameTextInput(i, value){
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 40;
+  input.value = value;
+  input.placeholder = i === 0 ? '第 1 位（通常是您本人）' : `第 ${i + 1} 位出席者姓名`;
+  input.setAttribute('aria-label', `第 ${i + 1} 位出席者姓名`);
+  input.addEventListener('input', e => { state.names[i] = e.target.value; });
+  return input;
+}
+
+// 名單制：每一格用下拉選名單上的人；選「其他」再自行輸入
+function nameSelect(i, value){
+  const wrap = document.createElement('div');
+  wrap.className = 'name-fields';
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', `第 ${i + 1} 位出席者`);
+  const ph = new Option('請選擇', ''); ph.disabled = true;
+  sel.add(ph);
+  state.roster.forEach(r => sel.add(new Option(r.role ? `${r.name}（${r.role}）` : r.name, r.name)));
+  sel.add(new Option('其他（不在名單上，自行輸入）', OTHER));
+  const isOther = !!value && !inRoster(value);
+  sel.value = !value ? '' : (isOther ? OTHER : value);
+  const text = nameTextInput(i, isOther ? value : '');
+  text.classList.toggle('hide', !isOther);
+  sel.addEventListener('change', () => {
+    const other = sel.value === OTHER;
+    text.classList.toggle('hide', !other);
+    state.names[i] = other ? text.value : sel.value;
+    if(other) text.focus();
+  });
+  wrap.append(sel, text);
+  return wrap;
+}
+
 function renderNames(){
   const box = $('names');
   box.innerHTML = '';
@@ -285,40 +529,34 @@ function renderNames(){
     const no = document.createElement('span');
     no.className = 'no';
     no.textContent = i + 1;
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.maxLength = 40;
-    input.value = v;
-    input.placeholder = i === 0 ? '第 1 位（通常是您本人）' : `第 ${i + 1} 位出席者姓名`;
-    input.setAttribute('aria-label', `第 ${i + 1} 位出席者姓名`);
-    input.addEventListener('input', e => { state.names[i] = e.target.value; });
-    row.append(no, input);
+    row.append(no, rosterMode() ? nameSelect(i, v) : nameTextInput(i, v));
     box.appendChild(row);
   });
 }
 
-// 第 1 位出席者預設是聯絡人本人：聯絡人姓名改了，而第 1 格還是空的或跟著舊名字，就一起改
-let lastContactName = '';
-function syncFirstName(){
-  const now = $('contact-name').value.trim();
-  if(!state.names[0] || state.names[0] === lastContactName){
-    state.names[0] = now;
-    const first = $('names').querySelector('input');
-    if(first) first.value = now;
-  }
-  lastContactName = now;
-}
-
+/* ── 帶入先前的回覆 ──────────────────────────────── */
 function fillFromResponse(r){
-  $('contact-name').value = r.contact_name || '';
-  lastContactName = (r.contact_name || '').trim();
+  if(rosterMode()){
+    if(r.roster_name && inRoster(r.roster_name)){
+      $('who').value = r.roster_name;
+      if(r.verified) state.verifiedAs = r.roster_name;
+    } else {
+      $('who').value = OTHER;
+      $('contact-name').value = r.contact_name || '';
+    }
+  } else {
+    $('contact-name').value = r.contact_name || '';
+  }
   $('org').value = r.org || '';
   $('mobile').value = r.mobile || '';
   $('note').value = r.note || '';
+  syncNoteChips();
   if(r.attending && r.headcount > 0){
     state.names = (r.attendee_names || []).slice();
     setHeadcount(r.headcount);
   }
+  lastContactName = state.names[0] || '';
+  if(rosterMode()) onWhoChange();
   setAttend(!!r.attending);
   if(r.hsr_pickup){
     state.hsrCount = r.hsr_count || 1;
@@ -331,32 +569,44 @@ function fillFromResponse(r){
 
 /* ── 初始化 ─────────────────────────────────────── */
 async function init(){
-  const code = new URLSearchParams(location.search).get('e') || '';
+  const code = eventCodeFromUrl();
+  const profile = await initLine(code);
+  if(profile && profile.userId){
+    state.responderId = profile.userId;
+    state.lineName = profile.displayName || null;
+  } else {
+    state.responderId = webResponderId();
+  }
+
   let ev;
-  try{ ev = await rpc('event_survey_info', { p_code: code }); }
+  try{ ev = await rpc('event_survey_info', { p_code: eventCodeFromUrl() || code }); }
   catch(e){ showState('⚠️', '活動資料讀取失敗', '請稍後再開一次這個連結。（' + e.message + '）'); return; }
   if(!ev){ showState('🔍', '找不到這場活動', '連結可能已失效，請向秘書處索取新的連結。'); return; }
   state.event = ev;
+  state.roster = ev.roster || [];
   document.title = `${ev.title}｜出席調查｜TADA`;
   if(!ev.accepting){
     showState('📮', `「${ev.title}」線上回覆已截止`, '如需新增或變更出席，請聯絡秘書處 0988-558246。');
     return;
   }
 
-  // LINE 內開啟 → 用 LINE userId 識別；一般瀏覽器 → 用這台裝置的識別碼（不強制登入）
-  const profile = await window.tadaInitLiffOptional('survey');
-  if(profile && profile.userId){
-    state.responderId = profile.userId;
-    state.inLine = true;
-    $('contact-name').value = profile.displayName || '';
-  } else {
-    state.responderId = webResponderId();
-  }
-
   $('ev-title').textContent = ev.title;
   $('ev-when').textContent = [ev.date_text, ev.venue].filter(Boolean).join('｜');
   if(ev.intro){ $('ev-intro').textContent = ev.intro; show('ev-intro', true); }
   if(ev.hsr_station) $('hsr-q').textContent = `需要從高鐵${ev.hsr_station}站接送到會場嗎？`;
+  if(state.lineName){ $('line-who').textContent = `以 LINE「${state.lineName}」回覆`; show('line-who', true); }
+  show('share-box', canShareToChat());
+  renderNoteChips();
+  $('note').addEventListener('input', syncNoteChips);
+  if(rosterMode()){
+    show('roster-fields', true);
+    buildWhoOptions();
+    show('free-fields', false);
+    show('mobile-field', false);
+    $('names-hint').textContent = '從名單選出席者；名單上沒有的人選「其他」自行輸入。';
+  } else if(state.lineName){
+    $('contact-name').value = state.lineName;
+  }
 
   setHeadcount(1);
   setAttend(true);
@@ -366,45 +616,75 @@ async function init(){
   try{ mine = await rpc('event_survey_mine', { p_code: ev.code, p_responder: state.responderId }); }catch(e){}
   if(mine){
     fillFromResponse(mine);
-  } else if(state.inLine){
-    // 已綁定會員 → 帶入真實姓名與公司
+  } else if(profile && profile.userId){
+    // 已綁定會員 → 名單上有這個人就先幫他選好；一般表單則帶入姓名與公司
     try{
       const b = await rpc('roster_bound', { p_user_id: state.responderId });
       if(b && b.bound){
-        $('contact-name').value = b.name || $('contact-name').value;
-        if(b.company) $('org').value = b.company;
+        if(rosterMode() && inRoster(b.name)){ $('who').value = b.name; onWhoChange(); }
+        else if(!rosterMode()){
+          $('contact-name').value = b.name || $('contact-name').value;
+          if(b.company) $('org').value = b.company;
+        }
       }
     }catch(e){}
   }
   if(!mine){ lastContactName = ''; syncFirstName(); }
   $('contact-name').addEventListener('input', syncFirstName);
+  $('last3').addEventListener('input', e => { e.target.value = digits(e.target.value).slice(0, 3); });
 
   show('loading', false);
   show('form-view', true);
 }
 
 /* ── 送出 ───────────────────────────────────────── */
-function collect(){
+function collectIdentity(){
+  if(!state.responderId || state.responderId.length < MIN_RID) return { error:'頁面尚未載入完成，請重新開啟後再送出。' };
+  const id = { line_display_name: state.lineName };
+  if(rosterMode()){
+    const who = $('who').value;
+    if(!who) return { error:'請先選擇您的姓名。' };
+    if(who !== OTHER){
+      const r = rosterEntry(who);
+      id.roster_name = who;
+      if(r.has_mobile && state.verifiedAs !== who){
+        const last3 = digits($('last3').value);
+        if(last3.length !== 3) return { error:'請輸入手機後三碼。' };
+        id.mobile_last3 = last3;
+      }
+      if(!r.has_mobile){
+        const m = digits($('mobile').value);
+        if(m && !/^09\d{8}$/.test(m)) return { error:'手機號碼請填 09 開頭的 10 碼，或留空。' };
+        id.mobile = m;
+      }
+      return { id };
+    }
+  }
   const name = $('contact-name').value.trim();
-  if(!name) return { error:'請填寫聯絡人姓名。' };
+  if(!name) return { error:'請填寫姓名。' };
   const mobile = digits($('mobile').value);
   if(!/^09\d{8}$/.test(mobile)) return { error:'手機號碼請填 09 開頭的 10 碼。' };
-  if(!state.responderId || state.responderId.length < MIN_RID) return { error:'頁面尚未載入完成，請重新開啟後再送出。' };
+  Object.assign(id, { contact_name: name, org: $('org').value.trim(), mobile });
+  return { id };
+}
 
+function collect(){
+  const { id, error } = collectIdentity();
+  if(error) return { error };
   const payload = {
     event_code: state.event.code,
     responder_id: state.responderId,
-    contact_name: name,
-    org: $('org').value.trim(),
-    mobile,
+    ...id,
     attending: state.attending,
     note: $('note').value.trim(),
   };
   if(!state.attending) return { payload };
 
-  const names = state.names.map(s => s.trim());
+  const names = state.names.map(s => String(s || '').trim());
   const blank = names.findIndex(s => !s);
-  if(blank >= 0) return { error:`請填寫第 ${blank + 1} 位出席者的姓名。` };
+  if(blank >= 0) return { error:`請選擇或填寫第 ${blank + 1} 位出席者的姓名。` };
+  const dup = names.find((s, i) => names.indexOf(s) !== i);
+  if(dup) return { error:`出席人員「${dup}」重複了，請檢查。` };
   Object.assign(payload, { headcount: state.headcount, attendee_names: names });
 
   if(state.event.hsr_station && state.pickup){
@@ -415,29 +695,39 @@ function collect(){
   return { payload };
 }
 
-function renderDone(p){
+function renderDone(p, verified, stats, shared){
   const ev = state.event;
   $('done-ic').textContent = p.attending ? '🎉' : '🙏';
   $('done-msg').textContent = p.attending ? '已收到您的出席回覆，謝謝！' : '已收到您的回覆，期待下次相聚。';
   const box = $('done-summary');
   box.innerHTML = '';
+  const lines = [['回覆人', (p.roster_name || p.contact_name) + (verified ? '（已驗證）' : '')]];
   if(p.attending){
-    const lines = [
-      ['出席人數', `${p.headcount} 位`],
-      ['出席人員', p.attendee_names.join('、')],
-    ];
-    if(ev.hsr_station){
-      lines.push(['高鐵接送', p.hsr_pickup ? `${p.hsr_count} 位，${p.hsr_arrival}` : '不需要']);
-    }
-    lines.forEach(([k, v]) => {
-      const row = document.createElement('div');
-      const b = document.createElement('b');
-      b.textContent = k + '：';
-      row.append(b, document.createTextNode(v));
-      box.appendChild(row);
-    });
-    show('done-summary', true);
+    lines.push(['出席人數', `${p.headcount} 位`], ['出席人員', p.attendee_names.join('、')]);
+    if(ev.hsr_station) lines.push(['高鐵接送', p.hsr_pickup ? `${p.hsr_count} 位，${p.hsr_arrival}` : '不需要']);
+  } else {
+    lines.push(['出席', '無法出席']);
   }
+  lines.forEach(([k, v]) => {
+    const row = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = k + '：';
+    row.append(b, document.createTextNode(v));
+    box.appendChild(row);
+  });
+  show('done-summary', true);
+  if(stats){
+    const sb = $('done-stats');
+    sb.innerHTML = '';
+    statsLines(stats).forEach((t, i) => {
+      const row = document.createElement(i === 0 ? 'b' : 'div');
+      row.textContent = t;
+      if(i === 0) row.style.display = 'block';
+      sb.appendChild(row);
+    });
+    show('done-stats', true);
+  }
+  $('share-status').textContent = shared || '';
   show('form-view', false);
   show('done-view', true);
 }
@@ -449,8 +739,17 @@ async function submitSurvey(){
   const btn = $('submit-btn');
   btn.disabled = true; btn.textContent = '送出中…';
   try{
-    await rpc('event_survey_submit', { p: payload });
-    renderDone(payload);
+    const res = await rpc('event_survey_submit', { p: payload });
+    if(res && res.ok === false){            // 後三碼不符
+      showErr(res.error);
+      $('last3').value = '';
+      btn.disabled = false; btn.textContent = '送出回覆';
+      return;
+    }
+    let stats = null;
+    try{ stats = await rpc('event_survey_stats', { p_code: state.event.code }); }catch(e){}
+    const shared = await shareToChat(payload, stats);
+    renderDone(payload, res && res.verified, stats, shared);
   }catch(e){
     showErr('送出失敗：' + e.message);
     btn.disabled = false; btn.textContent = '送出回覆';
