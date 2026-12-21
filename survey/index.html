@@ -64,6 +64,12 @@ select:focus{border-color:var(--gold);}
 .verify .mask{letter-spacing:.04em;white-space:nowrap;}
 .verify input{width:88px;text-align:center;font-size:20px;font-weight:700;letter-spacing:.3em;}
 .ok-note{font-size:13px;color:var(--green-mid);font-weight:700;}
+.proxy-link{display:block;width:100%;margin-top:14px;padding:10px;font-family:inherit;font-size:13px;font-weight:700;color:var(--green-mid);background:var(--cream);border:1px dashed var(--line);border-radius:8px;cursor:pointer;}
+.proxy-head{font-size:13px;color:var(--ink);line-height:1.7;background:rgba(184,145,58,0.10);border-radius:8px;padding:10px 12px;margin-bottom:16px;}
+.proxy-note{font-size:13px;line-height:1.6;margin-top:8px;}
+.proxy-note.warn{color:var(--red);font-weight:700;}
+.proxy-note.info{color:var(--gold);}
+.next-btn{display:inline-block;margin-top:16px;padding:12px 22px;font-family:inherit;font-size:15px;font-weight:700;color:#fff;background:var(--green-mid);border:none;border-radius:8px;cursor:pointer;}
 .oa-card{margin:26px auto 0;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 18px 20px;text-align:center;}
 .oa-title{font-size:16px;font-weight:700;color:var(--green-deep);}
 .oa-text{font-size:14px;line-height:1.8;color:var(--ink);margin:8px 0 14px;}
@@ -125,6 +131,29 @@ select:focus{border-color:var(--gold);}
         </div>
         <div class="field hide" id="verified-field"><span class="ok-note">✓ 已驗證</span></div>
       </div>
+
+      <!-- 秘書處代填：秘書長、副秘書長幫其他人回報，不必輸入對方手機 -->
+      <div id="proxy-fields" class="hide">
+        <div class="proxy-head">秘書處代填：幫其他理監事回報出席，不必輸入對方的手機。每筆都會記錄代填人與 LINE 帳號。</div>
+        <div class="field">
+          <label class="label" for="proxy-by">代填人 <span class="req">*</span></label>
+          <select id="proxy-by" onchange="onProxyByChange()"></select>
+        </div>
+        <div class="field hide" id="proxy-verify-field">
+          <span class="label">代填人手機後三碼（第一次代填驗證一次） <span class="req">*</span></span>
+          <div class="verify">
+            <span class="mask" id="proxy-verify-mask"></span>
+            <input type="tel" id="proxy-last3" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="代填人手機後三碼" placeholder="___">
+          </div>
+        </div>
+        <div class="field hide" id="proxy-verified-field"><span class="ok-note">✓ 代填人已驗證</span></div>
+        <div class="field">
+          <label class="label" for="proxy-target">要幫誰回報？ <span class="req">*</span></label>
+          <select id="proxy-target" onchange="onProxyTargetChange()"></select>
+          <div class="proxy-note hide" id="proxy-note"></div>
+        </div>
+      </div>
+      <button type="button" class="proxy-link hide" id="proxy-toggle" onclick="setProxyMode(!state.proxyMode)">秘書處幫其他人代填 ›</button>
 
       <!-- 一般欄位：沒有名單，或選了「不在名單上」 -->
       <div id="free-fields">
@@ -221,6 +250,7 @@ select:focus{border-color:var(--gold);}
     <div class="summary hide" id="done-summary"></div>
     <div class="summary hide" id="done-stats"></div>
     <div class="sub2" id="share-status"></div>
+    <button type="button" class="next-btn hide" id="next-proxy" onclick="nextProxy()">＋ 繼續代填下一位</button>
     <div class="sub2">需要修改時，再開一次這個連結即可。</div>
 
     <div class="oa-card" id="oa-card">
@@ -247,6 +277,8 @@ const state = {
   responderId: null,
   lineName: null,      // LINE 暱稱，送出時一併記錄
   verifiedAs: null,    // 先前已驗證過的名單姓名（修改回覆時免再輸入後三碼）
+  proxyMode: false,    // 秘書處代填中
+  proxyMe: null,       // 這個 LINE 帳號已驗證成哪位代填人（免再輸入後三碼）
   attending: true,
   headcount: 1,
   names: [''],
@@ -346,7 +378,7 @@ function surveyLink(){
 
 function reportText(p, stats){
   const ev = state.event;
-  const who = p.roster_name || p.contact_name;
+  const who = (p.roster_name || p.contact_name) + (p.proxy ? `（${p.proxy_name}代填）` : '');
   const lines = [`【出席回覆】${ev.title}`];
   if(p.attending){
     lines.push(`${who}：出席 ${p.headcount} 位（${p.attendee_names.join('、')}）`);
@@ -440,9 +472,133 @@ function maskFor(r){
 }
 
 function contactName(){
+  if(state.proxyMode) return $('proxy-target').value;
   if(!rosterMode()) return $('contact-name').value.trim();
   const v = $('who').value;
   return v && v !== OTHER ? v : $('contact-name').value.trim();
+}
+
+/* ── 秘書處代填 ─────────────────────────────────── */
+const PROXY_ROLES = ['秘書長', '副秘書長'];
+const proxyCandidates = () => state.roster.filter(r => PROXY_ROLES.includes(r.role));
+
+function buildProxyOptions(){
+  const by = $('proxy-by');
+  by.innerHTML = '';
+  proxyCandidates().forEach(r => by.add(new Option(`${r.role}｜${r.name}`, r.name)));
+  if(state.proxyMe) by.value = state.proxyMe;
+  buildProxyTargets();
+}
+
+function buildProxyTargets(){
+  const sel = $('proxy-target');
+  const keep = sel.value;
+  sel.innerHTML = '';
+  const ph = new Option('請選擇要代填的人', '');
+  ph.disabled = true; ph.selected = true;
+  sel.add(ph);
+  state.roster.filter(r => r.name !== $('proxy-by').value)
+    .forEach(r => sel.add(new Option(r.role ? `${r.role}｜${r.name}` : r.name, r.name)));
+  if(keep && keep !== $('proxy-by').value) sel.value = keep;
+}
+
+function onProxyByChange(){
+  const r = rosterEntry($('proxy-by').value);
+  const ok = !!r && state.proxyMe === r.name;
+  show('proxy-verify-field', !!r && !ok);
+  show('proxy-verified-field', ok);
+  if(r && !ok) $('proxy-verify-mask').textContent = maskFor(r);
+  buildProxyTargets();
+}
+
+function setProxyMode(on){
+  state.proxyMode = on;
+  show('roster-fields', !on);
+  show('proxy-fields', on);
+  show('edit-badge', false);
+  $('proxy-toggle').textContent = on ? '‹ 改回報我自己' : '秘書處幫其他人代填 ›';
+  if(on){
+    show('free-fields', false);
+    show('mobile-field', false);
+    onProxyByChange();
+    resetAnswers();
+    $('proxy-target').value = '';
+    showProxyNote('', '');
+  } else {
+    onWhoChange();
+    show('edit-badge', state.hasMine);
+  }
+  lastContactName = state.names[0] || '';
+  syncFirstName();
+  showErr('');
+}
+
+function showProxyNote(text, kind){
+  const el = $('proxy-note');
+  el.textContent = text;
+  el.className = 'proxy-note ' + (kind || '');
+  show('proxy-note', !!text);
+}
+
+// 出席資料回到預設（代填換人、繼續代填下一位時用）
+function resetAnswers(){
+  state.names = [''];
+  setHeadcount(1);
+  setAttend(true);
+  state.hsrCount = 1;
+  $('hsr-arrival').value = '';
+  setPickup(false);
+  $('note').value = '';
+  syncNoteChips();
+  renderCounts();
+}
+
+async function onProxyTargetChange(){
+  const name = $('proxy-target').value;
+  resetAnswers();
+  lastContactName = '';
+  syncFirstName();
+  showProxyNote('', '');
+  $('submit-btn').disabled = false;
+  if(!name || state.proxyMe !== $('proxy-by').value) return;   // 代填人還沒驗證，讀不到先前的代填
+  let g = null;
+  try{ g = await rpc('event_survey_proxy_get', { p_code: state.event.code, p_responder: state.responderId, p_name: name }); }catch(e){}
+  if($('proxy-target').value !== name || !g) return;
+  if(g.self_replied){
+    showProxyNote(`${name}本人已經回覆過了，以本人的回覆為準，不能代填。`, 'warn');
+    $('submit-btn').disabled = true;
+    return;
+  }
+  if(g.response){
+    fillAnswers(g.response);
+    showProxyNote(`已由${g.response.proxy_by}代填過，修改後再送出即可更新。`, 'info');
+  }
+}
+
+function fillAnswers(r){
+  $('note').value = r.note || '';
+  syncNoteChips();
+  if(r.attending && r.headcount > 0){
+    state.names = (r.attendee_names || []).slice();
+    setHeadcount(r.headcount);
+  }
+  lastContactName = state.names[0] || '';
+  setAttend(!!r.attending);
+  if(r.hsr_pickup){
+    state.hsrCount = r.hsr_count || 1;
+    $('hsr-arrival').value = r.hsr_arrival || '';
+  }
+  setPickup(!!r.hsr_pickup);
+  renderCounts();
+}
+
+function nextProxy(){
+  show('done-view', false);
+  show('form-view', true);
+  setProxyMode(true);
+  $('submit-btn').disabled = false;
+  $('submit-btn').textContent = '送出回覆';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function onWhoChange(){
@@ -578,21 +734,8 @@ function fillFromResponse(r){
   }
   $('org').value = r.org || '';
   $('mobile').value = r.mobile || '';
-  $('note').value = r.note || '';
-  syncNoteChips();
-  if(r.attending && r.headcount > 0){
-    state.names = (r.attendee_names || []).slice();
-    setHeadcount(r.headcount);
-  }
-  lastContactName = state.names[0] || '';
+  fillAnswers(r);
   if(rosterMode()) onWhoChange();
-  setAttend(!!r.attending);
-  if(r.hsr_pickup){
-    state.hsrCount = r.hsr_count || 1;
-    $('hsr-arrival').value = r.hsr_arrival || '';
-  }
-  setPickup(!!r.hsr_pickup);
-  renderCounts();
   show('edit-badge', true);
 }
 
@@ -633,6 +776,11 @@ async function init(){
     show('free-fields', false);
     show('mobile-field', false);
     $('names-hint').textContent = '從名單選出席者；名單上沒有的人選「其他」自行輸入。';
+    if(proxyCandidates().length){
+      try{ state.proxyMe = await rpc('event_survey_proxy_me', { p_code: ev.code, p_responder: state.responderId }); }catch(e){}
+      buildProxyOptions();
+      show('proxy-toggle', true);
+    }
   } else if(state.lineName){
     $('contact-name').value = state.lineName;
   }
@@ -643,6 +791,7 @@ async function init(){
 
   let mine = null;
   try{ mine = await rpc('event_survey_mine', { p_code: ev.code, p_responder: state.responderId }); }catch(e){}
+  state.hasMine = !!mine;
   if(mine){
     fillFromResponse(mine);
   } else if(profile && profile.userId){
@@ -661,6 +810,7 @@ async function init(){
   if(!mine){ lastContactName = ''; syncFirstName(); }
   $('contact-name').addEventListener('input', syncFirstName);
   $('last3').addEventListener('input', e => { e.target.value = digits(e.target.value).slice(0, 3); });
+  $('proxy-last3').addEventListener('input', e => { e.target.value = digits(e.target.value).slice(0, 3); });
 
   show('loading', false);
   show('form-view', true);
@@ -670,6 +820,19 @@ async function init(){
 function collectIdentity(){
   if(!state.responderId || state.responderId.length < MIN_RID) return { error:'頁面尚未載入完成，請重新開啟後再送出。' };
   const id = { line_display_name: state.lineName };
+  if(state.proxyMode){
+    const by = $('proxy-by').value;
+    const target = $('proxy-target').value;
+    if(!by) return { error:'請選擇代填人。' };
+    if(!target) return { error:'請選擇要代填的人。' };
+    Object.assign(id, { proxy: true, proxy_name: by, roster_name: target });
+    if(state.proxyMe !== by){
+      const last3 = digits($('proxy-last3').value);
+      if(last3.length !== 3) return { error:'請輸入代填人的手機後三碼。' };
+      id.mobile_last3 = last3;
+    }
+    return { id };
+  }
   if(rosterMode()){
     const who = $('who').value;
     if(!who) return { error:'請先選擇您的姓名。' };
@@ -727,10 +890,15 @@ function collect(){
 function renderDone(p, verified, stats, shared){
   const ev = state.event;
   $('done-ic').textContent = p.attending ? '🎉' : '🙏';
-  $('done-msg').textContent = p.attending ? '已收到您的出席回覆，謝謝！' : '已收到您的回覆，期待下次相聚。';
+  $('done-msg').textContent = p.proxy ? `已收到${p.roster_name}的回覆（代填）` :
+    (p.attending ? '已收到您的出席回覆，謝謝！' : '已收到您的回覆，期待下次相聚。');
+  show('next-proxy', !!p.proxy);
+  show('oa-card', !p.proxy);
   const box = $('done-summary');
   box.innerHTML = '';
-  const lines = [['回覆人', (p.roster_name || p.contact_name) + (verified ? '（已驗證）' : '')]];
+  const lines = p.proxy
+    ? [['回覆人', p.roster_name], ['代填人', `${p.proxy_name}${state.lineName ? `（LINE：${state.lineName}）` : ''}`]]
+    : [['回覆人', (p.roster_name || p.contact_name) + (verified ? '（已驗證）' : '')]];
   if(p.attending){
     lines.push(['出席人數', `${p.headcount} 位`], ['出席人員', p.attendee_names.join('、')]);
     if(ev.hsr_station) lines.push(['高鐵接送', p.hsr_pickup ? `${p.hsr_count} 位，${p.hsr_arrival}` : '不需要']);
@@ -772,10 +940,11 @@ async function submitSurvey(){
     const res = await rpc('event_survey_submit', { p: payload });
     if(res && res.ok === false){            // 後三碼不符
       showErr(res.error);
-      $('last3').value = '';
+      $(payload.proxy ? 'proxy-last3' : 'last3').value = '';
       btn.disabled = false; btn.textContent = '送出回覆';
       return;
     }
+    if(res && res.proxy_by){ state.proxyMe = res.proxy_by; $('proxy-last3').value = ''; }
     let stats = null;
     try{ stats = await rpc('event_survey_stats', { p_code: state.event.code }); }catch(e){}
     const shared = await shareToChat(payload, stats);

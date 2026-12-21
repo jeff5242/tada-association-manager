@@ -47,6 +47,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
 .pending span small{color:var(--green-light);margin-left:4px;}
 .pill.ok{background:rgba(45,82,53,.12);color:var(--green-mid);margin-left:6px;}
 .pill.warn{background:rgba(184,145,58,.16);color:#7a5c14;margin-left:6px;}
+.pill.proxy{background:rgba(41,98,160,.12);color:#2a5d8f;margin-left:6px;}
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
   <div class="panel">
     <h2>全部回覆</h2>
     <div class="scroll"><table>
-      <thead><tr><th>回覆人</th><th>LINE 暱稱</th><th>單位</th><th>手機</th><th>出席</th><th class="num">人數</th><th>出席人員</th><th>高鐵接送</th><th>備註</th><th>最後更新</th></tr></thead>
+      <thead><tr><th>回覆人</th><th>回報的 LINE 暱稱</th><th>單位</th><th>手機</th><th>出席</th><th class="num">人數</th><th>出席人員</th><th>高鐵接送</th><th>備註</th><th>最後更新</th></tr></thead>
       <tbody id="all-body"></tbody>
     </table></div>
   </div>
@@ -213,7 +214,8 @@ function render(ev){
     const tr = document.createElement('tr');
     const who = document.createElement('span');
     who.append(document.createTextNode(r.contact_name));
-    if(r.roster_name) who.append(r.verified ? pill('已驗證', 'ok') : pill('未驗證', 'warn'));
+    if(r.proxy_by) who.append(pill(`${r.proxy_by}代填`, 'proxy'));
+    else if(r.roster_name) who.append(r.verified ? pill('已驗證', 'ok') : pill('未驗證', 'warn'));
     cell(tr, who); cell(tr, r.line_display_name || ''); cell(tr, r.org || ''); cell(tr, r.mobile || '');
     cell(tr, pill(r.attending ? '出席' : '無法出席', r.attending ? 'yes' : 'no'));
     cell(tr, r.attending ? r.headcount : '', 'num');
@@ -235,10 +237,10 @@ function csvCell(v){
 function downloadCsv(){
   const ev = current();
   if(!ev) return;
-  const head = ['回覆人','名單驗證','LINE 暱稱','單位','手機','是否出席','出席人數','出席人員','需要高鐵接送','接送人數','抵達車次或時間','備註','最後更新'];
+  const head = ['回覆人','名單驗證','代填人','LINE 暱稱','單位','手機','是否出席','出席人數','出席人員','需要高鐵接送','接送人數','抵達車次或時間','備註','最後更新'];
   const lines = [head.map(csvCell).join(',')];
   rows.forEach(r => lines.push([
-    csvCell(r.contact_name), csvCell(r.roster_name ? (r.verified ? '已驗證' : '未驗證') : '不在名單'), csvCell(r.line_display_name),
+    csvCell(r.contact_name), csvCell(r.proxy_by ? '代填' : r.roster_name ? (r.verified ? '已驗證' : '未驗證') : '不在名單'), csvCell(r.proxy_by || ''), csvCell(r.line_display_name),
     csvCell(r.org), r.mobile ? `="${r.mobile}"` : '', csvCell(r.attending ? '出席' : '無法出席'),
     r.headcount, csvCell(r.attendee_names.join('、')), csvCell(r.hsr_pickup ? '需要' : ''), r.hsr_pickup ? r.hsr_count : '',
     csvCell(r.hsr_arrival), csvCell(r.note), csvCell(fmtTime(r.updated_at)),
