@@ -64,6 +64,14 @@ select:focus{border-color:var(--gold);}
 .verify .mask{letter-spacing:.04em;white-space:nowrap;}
 .verify input{width:88px;text-align:center;font-size:20px;font-weight:700;letter-spacing:.3em;}
 .ok-note{font-size:13px;color:var(--green-mid);font-weight:700;}
+.oa-card{margin:26px auto 0;max-width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 18px 20px;text-align:center;}
+.oa-title{font-size:16px;font-weight:700;color:var(--green-deep);}
+.oa-text{font-size:14px;line-height:1.8;color:var(--ink);margin:8px 0 14px;}
+.oa-text b{color:var(--green-mid);}
+.oa-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:200px;padding:13px 22px;border-radius:99px;background:#06C755;color:#fff;font-size:16px;font-weight:700;text-decoration:none;letter-spacing:.04em;}
+.oa-btn:active{opacity:.85;}
+.oa-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px;}
+.oa-done{font-size:14px;font-weight:700;color:var(--green-mid);}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
 .chips button{font-family:inherit;font-size:14px;padding:8px 14px;border-radius:99px;border:1.5px solid var(--line);background:#fff;color:var(--green-deep);cursor:pointer;transition:all .15s;}
 .chips button[aria-pressed="true"]{background:var(--green-mid);border-color:var(--green-mid);color:#fff;}
@@ -214,6 +222,13 @@ select:focus{border-color:var(--gold);}
     <div class="summary hide" id="done-stats"></div>
     <div class="sub2" id="share-status"></div>
     <div class="sub2">需要修改時，再開一次這個連結即可。</div>
+
+    <div class="oa-card" id="oa-card">
+      <div class="oa-title" id="oa-title">加入 TADA 官方 LINE</div>
+      <div class="oa-text">加入後，協會的重要行程會在<b>前一天</b>用 LINE 提醒您時間與地點。</div>
+      <a class="oa-btn" id="oa-btn" href="https://line.me/R/ti/p/@tada-ai" target="_blank" rel="noopener">＋ 加入好友</a>
+      <div class="oa-done hide" id="oa-done">✓ 您已經是 TADA 官方 LINE 的好友</div>
+    </div>
   </div>
 
 </div>
@@ -393,6 +408,20 @@ function toggleNoteChip(label){
 function syncNoteChips(){
   const parts = noteParts();
   $('note-chips').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(parts.includes(b.dataset.chip))));
+}
+
+/* ── 加入官方 LINE：已是好友就只顯示「已加入」，查不到時一律顯示按鈕 ──
+   liff.getFriendship 需要 LINE Login channel 連結官方帳號；沒連結時會丟錯，照樣顯示按鈕。 */
+async function updateOaCard(){
+  try{
+    if(!window.liff || !liff.isLoggedIn()) return;
+    const f = await liff.getFriendship();
+    if(f && f.friendFlag){
+      show('oa-btn', false);
+      show('oa-done', true);
+      $('oa-title').textContent = 'TADA 官方 LINE';
+    }
+  }catch(e){}
 }
 
 /* ── 回覆人 ─────────────────────────────────────── */
@@ -728,6 +757,7 @@ function renderDone(p, verified, stats, shared){
     show('done-stats', true);
   }
   $('share-status').textContent = shared || '';
+  updateOaCard();
   show('form-view', false);
   show('done-view', true);
 }
