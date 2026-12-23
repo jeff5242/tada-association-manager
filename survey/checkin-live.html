@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>現場報到統計｜TADA</title>
+<meta name="robots" content="noindex">
+<script src="/assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<script src="/survey/checkin-common.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ground:#13241a;--panel:#1b3224;--line:#2e4a37;--gold:#e0b458;--gold-soft:#c9a24e;--text:#f3ecd8;--muted:#9fb7a3;--ok:#7fd08f;--warn:#f0c36a;}
+html,body{height:100%;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--ground);color:var(--text);overflow:hidden;}
+#app{display:none;height:100%;padding:3.2vh 3vw;flex-direction:column;gap:2.6vh;}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:2vw;border-bottom:1px solid var(--line);padding-bottom:2vh;}
+.org{font-size:1.5vh;letter-spacing:.35em;color:var(--gold-soft);font-weight:700;}
+h1{font-family:'Noto Serif TC',serif;font-size:4.4vh;font-weight:900;margin-top:.8vh;line-height:1.25;text-wrap:balance;}
+.meta{font-size:1.9vh;color:var(--muted);margin-top:.6vh;}
+.clock{text-align:right;white-space:nowrap;}
+.clock .t{font-size:5vh;font-weight:700;font-variant-numeric:tabular-nums;color:var(--gold);line-height:1;}
+.clock .u{font-size:1.5vh;color:var(--muted);margin-top:.8vh;}
+main{flex:1;display:grid;grid-template-columns:1.55fr 1fr;gap:2.4vw;min-height:0;}
+.left{display:flex;flex-direction:column;gap:2.6vh;min-height:0;}
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:1.6vh;padding:3vh 2.4vw;display:flex;align-items:center;justify-content:space-between;gap:2vw;}
+.hero .k{font-size:2.4vh;color:var(--muted);letter-spacing:.2em;}
+.hero .v{font-family:'Noto Serif TC',serif;font-size:16vh;font-weight:900;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums;}
+.hero .v small{font-size:4vh;color:var(--text);margin-left:.6vw;font-family:'Noto Sans TC',sans-serif;font-weight:700;}
+.hero .side{font-size:2.2vh;color:var(--muted);line-height:1.9;text-align:right;}
+.hero .side b{color:var(--text);font-variant-numeric:tabular-nums;font-size:2.8vh;}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(11vw,1fr));gap:1.6vw;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:1.6vh;padding:2.4vh 1.6vw;}
+.card .k{font-size:2.2vh;color:var(--muted);letter-spacing:.12em;}
+.card .v{font-size:7vh;font-weight:700;line-height:1.1;margin-top:.8vh;font-variant-numeric:tabular-nums;}
+.card .v small{font-size:3vh;color:var(--muted);font-weight:500;}
+.bar{height:1vh;background:rgba(255,255,255,.08);border-radius:1vh;margin-top:1.4vh;overflow:hidden;}
+.bar i{display:block;height:100%;background:var(--gold);border-radius:1vh;transition:width .8s ease;}
+.quorum{margin-top:1.4vh;font-size:1.8vh;font-weight:700;}
+.quorum.ok{color:var(--ok);}
+.quorum.wait{color:var(--warn);}
+.right{background:var(--panel);border:1px solid var(--line);border-radius:1.6vh;padding:2.4vh 1.6vw;display:flex;flex-direction:column;min-height:0;}
+.right h2{font-size:2.2vh;color:var(--muted);letter-spacing:.2em;font-weight:500;margin-bottom:1.4vh;}
+#feed{list-style:none;display:flex;flex-direction:column;gap:1.1vh;overflow:hidden;}
+#feed li{display:flex;align-items:baseline;gap:1vw;padding:1.2vh 1vw;border-radius:1vh;background:rgba(255,255,255,.03);}
+#feed li.new{animation:arrive 2.4s ease;}
+@keyframes arrive{0%{background:rgba(224,180,88,.35);transform:translateX(1.5vw);}30%{transform:none;}100%{background:rgba(255,255,255,.03);}}
+#feed .n{font-family:'Noto Serif TC',serif;font-size:3.2vh;font-weight:900;}
+#feed .r{font-size:1.9vh;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#feed .t{font-size:1.9vh;color:var(--gold-soft);font-variant-numeric:tabular-nums;}
+.empty{color:var(--muted);font-size:2vh;padding:2vh 0;}
+.err{color:#ff9b8a;font-size:1.8vh;}
+#fs{position:fixed;right:1.4vw;bottom:1.6vh;font-family:inherit;font-size:13px;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;opacity:.6;}
+#fs:hover{opacity:1;}
+:fullscreen #fs{display:none;}
+@media (prefers-reduced-motion: reduce){#feed li.new{animation:none;}.bar i{transition:none;}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="org">台灣科技農企業發展協會</div>
+      <h1 id="ev-title">現場報到統計</h1>
+      <div class="meta" id="ev-meta"></div>
+    </div>
+    <div class="clock"><div class="t" id="clock"></div><div class="u" id="updated"></div></div>
+  </header>
+  <main>
+    <div class="left">
+      <div class="hero">
+        <div>
+          <div class="k">已報到</div>
+          <div class="v"><span id="total">0</span><small>人</small></div>
+        </div>
+        <div class="side" id="hero-side"></div>
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="err" id="err"></div>
+    </div>
+    <section class="right">
+      <h2>最新報到</h2>
+      <ul id="feed"></ul>
+    </section>
+  </main>
+</div>
+<button type="button" id="fs" onclick="document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()">全螢幕</button>
+
+<script>
+const REFRESH_MS = 10000;
+const FEED_SIZE = 9;
+const $ = id => document.getElementById(id);
+const code = new URLSearchParams(location.search).get('e') || '';
+let roster = [];
+let seen = null;     // 已顯示過的報到 id；第一次載入不閃動
+
+async function getJson(path){
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, { headers: TadaAuth.headers() });
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function card(label, g, withQuorum){
+  const el = document.createElement('div'); el.className = 'card';
+  const k = document.createElement('div'); k.className = 'k'; k.textContent = label;
+  const v = document.createElement('div'); v.className = 'v';
+  v.append(document.createTextNode(g.in));
+  if(g.total != null){ const s = document.createElement('small'); s.textContent = `／${g.total}`; v.appendChild(s); }
+  el.append(k, v);
+  if(g.total){
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const i = document.createElement('i'); i.style.width = `${Math.round(g.in / g.total * 100)}%`;
+    bar.appendChild(i); el.appendChild(bar);
+  }
+  if(withQuorum && g.total){
+    const need = TadaCheckin.majority(g.total);
+    const q = document.createElement('div');
+    q.className = 'quorum ' + (g.in >= need ? 'ok' : 'wait');
+    q.textContent = g.in >= need ? `✓ 已過半數（${need} 人）` : `過半數 ${need} 人，還差 ${need - g.in} 人`;
+    el.appendChild(q);
+  }
+  return el;
+}
+
+function render(checkins){
+  const sum = TadaCheckin.summarize(roster, checkins);
+  $('total').textContent = sum.total;
+  const side = $('hero-side'); side.innerHTML = '';
+  const line = (label, val) => { const d = document.createElement('div'); d.append(document.createTextNode(label + ' ')); const b = document.createElement('b'); b.textContent = val; d.appendChild(b); side.appendChild(d); };
+  if(roster.length) line('名單', `${sum.rosterIn}／${sum.rosterTotal}`);
+  if(sum.guests || roster.length) line(roster.length ? '來賓' : '', `${sum.guests}`);
+
+  const cards = $('cards'); cards.innerHTML = '';
+  if(sum.directors.total) cards.appendChild(card('理事出席', sum.directors, true));
+  if(sum.supervisors.total) cards.appendChild(card('監事出席', sum.supervisors, true));
+  if(sum.observers.total) cards.appendChild(card('列席', sum.observers, false));
+  if(roster.length) cards.appendChild(card('來賓', { in: sum.guests, total: null }, false));
+
+  const roleOf = name => (roster.find(r => r.name === name) || {}).role || '';
+  const feed = $('feed'); feed.innerHTML = '';
+  if(!checkins.length){ const li = document.createElement('li'); li.className = 'empty'; li.textContent = '等待第一位報到…'; feed.appendChild(li); }
+  checkins.slice(0, FEED_SIZE).forEach(c => {
+    const li = document.createElement('li');
+    if(seen && !seen.has(c.id)) li.className = 'new';
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = c.name;
+    const r = document.createElement('span'); r.className = 'r'; r.textContent = c.kind === 'guest' ? (c.org || '來賓') : roleOf(c.name);
+    const t = document.createElement('span'); t.className = 't'; t.textContent = TadaCheckin.fmtClock(c.checked_in_at);
+    li.append(n, r, t); feed.appendChild(li);
+  });
+  seen = new Set(checkins.map(c => c.id));
+  $('updated').textContent = `每 ${REFRESH_MS / 1000} 秒更新｜${TadaCheckin.fmtClock(new Date())}`;
+}
+
+async function refresh(){
+  try{
+    const checkins = await getJson(`tada_event_checkins?event_code=eq.${encodeURIComponent(code)}&select=id,name,kind,org,checked_in_at&order=checked_in_at.desc`);
+    $('err').textContent = '';
+    render(checkins);
+  }catch(e){ $('err').textContent = `更新失敗（${e.message}），10 秒後重試。`; }
+}
+
+function tick(){ $('clock').textContent = new Date().toLocaleTimeString('zh-TW', { timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', hour12:false }); }
+
+TadaAuth.gate({ need:'staff', title:'現場報到統計' }).then(async () => {
+  $('app').style.display = 'flex';
+  tick(); setInterval(tick, 10000);
+  if(!code){ $('err').textContent = '網址缺少活動代碼（?e=…），請從「活動報到管理」或出席調查結果頁開啟。'; return; }
+  try{
+    const [ev, r] = await Promise.all([
+      getJson(`tada_event_surveys?code=eq.${encodeURIComponent(code)}&select=title,date_text,venue`),
+      getJson(`tada_event_survey_roster?event_code=eq.${encodeURIComponent(code)}&select=name,role,sort&order=sort`),
+    ]);
+    if(!ev.length){ $('err').textContent = '找不到這場活動。'; return; }
+    document.title = `${ev[0].title}｜現場報到統計`;
+    $('ev-title').textContent = ev[0].title;
+    $('ev-meta').textContent = [ev[0].date_text, ev[0].venue].filter(Boolean).join('｜');
+    roster = r;
+  }catch(e){ $('err').textContent = '讀取活動失敗：' + e.message; return; }
+  await refresh();
+  setInterval(() => { if(!document.hidden) refresh(); }, REFRESH_MS);
+});
+</script>
+</body>
+</html>

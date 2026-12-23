@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>活動報到管理｜TADA</title>
+<meta name="robots" content="noindex">
+<script src="/assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<script src="/survey/checkin-common.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);}
+#app{display:none;max-width:980px;margin:0 auto;padding:24px 20px 60px;}
+h1{font-family:'Noto Serif TC',serif;font-size:26px;font-weight:900;color:var(--green-deep);}
+.lead{font-size:13px;color:var(--green-light);margin-top:6px;line-height:1.7;}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:20px;}
+.panel h2{font-size:15px;color:var(--green-deep);padding:14px 18px;border-bottom:1px solid var(--line);}
+.body{padding:18px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}
+label{display:block;font-size:13px;font-weight:700;color:var(--green-deep);margin-bottom:6px;}
+input,select,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff;outline:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);}
+textarea{min-height:150px;resize:vertical;line-height:1.7;}
+.field{margin-top:14px;}
+.hint{font-size:12px;color:var(--green-light);margin-top:6px;line-height:1.6;}
+button{font-family:inherit;font-size:14px;font-weight:700;padding:9px 14px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--green-deep);cursor:pointer;}
+button.primary{background:var(--green-deep);border-color:var(--green-deep);color:var(--gold-light);padding:11px 22px;}
+button.danger{color:var(--red);}
+button:disabled{opacity:.5;cursor:default;}
+button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+.actions{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap;}
+.msg{font-size:14px;line-height:1.6;}
+.msg.err{color:var(--red);}
+.msg.ok{color:var(--green-mid);font-weight:700;}
+.ev{border-top:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:10px;}
+.ev:first-child{border-top:none;}
+.ev-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline;}
+.ev-title{font-size:17px;font-weight:700;color:var(--green-deep);}
+.ev-meta{font-size:13px;color:var(--green-light);margin-top:3px;}
+.ev-count{font-size:14px;font-variant-numeric:tabular-nums;color:var(--ink);}
+.ev-count b{font-size:22px;color:var(--green-deep);}
+.status{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:10px;margin-left:8px;vertical-align:2px;}
+.status.live{background:rgba(45,82,53,.14);color:var(--green-mid);}
+.status.soon{background:rgba(184,145,58,.16);color:#7a5c14;}
+.status.over{background:#eee;color:#777;}
+.links{display:flex;gap:8px;flex-wrap:wrap;}
+.links a{font-size:13px;font-weight:700;color:var(--green-mid);text-decoration:none;padding:7px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--cream);}
+.edit{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;background:var(--cream);padding:12px;border-radius:8px;}
+.edit > div{min-width:200px;}
+.empty{padding:24px 18px;color:var(--green-light);font-size:14px;}
+.hide{display:none !important;}
+.only-admin-note{font-size:13px;color:var(--green-light);padding:14px 18px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>活動報到管理</h1>
+  <div class="lead">建立活動後，印出報到 QR Code 貼在會場；與會者用 LINE 掃描就能報到。現場可開「現場統計」投影報到人數。</div>
+
+  <div class="panel" id="create-panel">
+    <h2>新增報到活動</h2>
+    <div class="body">
+      <div class="field" style="margin-top:0">
+        <label for="src">活動來源</label>
+        <select id="src" onchange="onSrcChange()"></select>
+      </div>
+      <div id="new-fields">
+        <div class="grid field">
+          <div><label for="f-title">活動名稱 *</label><input id="f-title" maxlength="80" placeholder="例：第六屆第三次理監事聯席會議"></div>
+          <div><label for="f-date">日期與時間（顯示用）</label><input id="f-date" maxlength="60" placeholder="例：116 年 3 月 12 日（四）14:00"></div>
+          <div><label for="f-venue">地點</label><input id="f-venue" maxlength="120"></div>
+        </div>
+        <div class="field">
+          <label for="f-roster">報到名單（選填）</label>
+          <textarea id="f-roster" placeholder="一行一位，職稱寫在姓名前面，例如：&#10;理事長 陳肇浩&#10;理事 朱家慶&#10;候補理事 李慶國&#10;列席 王世昌"></textarea>
+          <div class="hint">有名單：名單上的人選自己的名字報到，統計分「理事、監事出席」與「列席」（候補、秘書處、列席人員）。沒有名單：每位與會者填姓名與單位報到。名單外的人都可以用「來賓」報到。</div>
+        </div>
+      </div>
+      <div class="grid field">
+        <div><label for="f-from">報到開始 *</label><input type="datetime-local" id="f-from"></div>
+        <div><label for="f-until">報到結束 *</label><input type="datetime-local" id="f-until"></div>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" id="create-btn" onclick="createEvent()">建立並產生報到 QR Code</button>
+        <span class="msg" id="create-msg"></span>
+      </div>
+    </div>
+  </div>
+  <div class="panel hide" id="admin-only"><div class="only-admin-note">新增與修改報到活動只限管理者；工作人員可以查看報到統計。</div></div>
+
+  <div class="panel">
+    <h2>報到活動</h2>
+    <div class="msg err" id="list-msg" style="padding:0 18px"></div>
+    <div id="list"><div class="empty">載入中…</div></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const C = window.TadaCheckin;
+let isAdmin = false;
+let events = [];
+
+async function api(path, opts){
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, Object.assign({ headers: TadaAuth.headers() }, opts || {}));
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : null;
+  if(!r.ok) throw new Error((data && data.message) || ('HTTP ' + r.status));
+  return data;
+}
+const rpc = (fn, body) => api(`rpc/${fn}`, { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, TadaAuth.headers()), body: JSON.stringify(body || {}) });
+
+// 「理事長 陳肇浩」「陳肇浩」「理事長｜陳肇浩」「陳肇浩,理事長」都接受：最後一段是姓名，其餘是職稱
+function parseRoster(text){
+  const out = []; const seen = new Set();
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const t = line.trim();
+    if(!t) return;
+    let role = '', name = t;
+    const comma = t.split(/[,，\t]/).map(s => s.trim()).filter(Boolean);
+    if(comma.length === 2){ name = comma[0]; role = comma[1]; }
+    else {
+      const parts = t.split(/[\s｜|、]+/).filter(Boolean);
+      name = parts.pop(); role = parts.join(' ');
+    }
+    if(seen.has(name)) return;
+    seen.add(name); out.push({ name, role });
+  });
+  return out;
+}
+
+function windowStatus(e){
+  const now = Date.now();
+  if(now < new Date(e.valid_from).getTime()) return ['soon', '尚未開始'];
+  if(now > new Date(e.valid_until).getTime()) return ['over', '已結束'];
+  return ['live', '報到中'];
+}
+
+function link(text, href){ const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; return a; }
+
+function renderList(){
+  const list = $('list'); list.innerHTML = '';
+  if(!events.length){ const d = document.createElement('div'); d.className = 'empty'; d.textContent = '還沒有報到活動。'; list.appendChild(d); return; }
+  events.forEach(e => {
+    const box = document.createElement('div'); box.className = 'ev';
+    const top = document.createElement('div'); top.className = 'ev-top';
+    const left = document.createElement('div');
+    const title = document.createElement('div'); title.className = 'ev-title'; title.textContent = e.title;
+    const [cls, label] = windowStatus(e);
+    const st = document.createElement('span'); st.className = 'status ' + cls; st.textContent = label; title.appendChild(st);
+    const meta = document.createElement('div'); meta.className = 'ev-meta';
+    meta.textContent = [e.date_text, e.venue, `報到 ${C.fmtTime(e.valid_from)} ～ ${C.fmtTime(e.valid_until)}`].filter(Boolean).join('｜');
+    left.append(title, meta);
+    const count = document.createElement('div'); count.className = 'ev-count';
+    const b = document.createElement('b'); b.textContent = e.roster_in + e.guests_in;
+    count.append(document.createTextNode('已報到 '), b, document.createTextNode(' 人' + (e.roster_total ? `（名單 ${e.roster_in}／${e.roster_total}，來賓 ${e.guests_in}）` : '')));
+    top.append(left, count);
+
+    const links = document.createElement('div'); links.className = 'links';
+    const q = encodeURIComponent(e.code);
+    links.append(link('報到 QR Code', `checkin-qr.html?e=${q}`), link('現場統計（投影用）', `checkin-live.html?e=${q}`), link('報到名單', `results.html?e=${q}`));
+    const csv = document.createElement('button'); csv.type = 'button'; csv.textContent = '下載報到名單 CSV'; csv.onclick = () => downloadCsv(e);
+    links.appendChild(csv);
+    if(isAdmin){
+      const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '調整報到時段'; ed.onclick = () => edit.classList.toggle('hide');
+      links.appendChild(ed);
+    }
+    box.append(top, links);
+
+    const edit = document.createElement('div'); edit.className = 'edit hide';
+    if(isAdmin){
+      const mk = (lab, val) => { const w = document.createElement('div'); const l = document.createElement('label'); l.textContent = lab; const i = document.createElement('input'); i.type = 'datetime-local'; i.value = C.toLocalInput(val); w.append(l, i); edit.appendChild(w); return i; };
+      const fi = mk('報到開始', e.valid_from), ui = mk('報到結束', e.valid_until);
+      const save = document.createElement('button'); save.type = 'button'; save.className = 'primary'; save.textContent = '儲存時段';
+      const regen = document.createElement('button'); regen.type = 'button'; regen.className = 'danger'; regen.textContent = '換新 QR Code';
+      const msg = document.createElement('span'); msg.className = 'msg';
+      const submit = async regenerate => {
+        if(regenerate && !confirm('換新後，已經印出或傳出去的 QR Code 會立即失效，必須重新列印。確定換新？')) return;
+        try{
+          await rpc('event_checkin_set_key', { p_code: e.code, p_from: C.fromLocalInput(fi.value), p_until: C.fromLocalInput(ui.value), p_regenerate: regenerate });
+          await load();
+        }catch(err){ msg.className = 'msg err'; msg.textContent = err.message; }
+      };
+      save.onclick = () => submit(false); regen.onclick = () => submit(true);
+      edit.append(save, regen, msg);
+      box.appendChild(edit);
+    }
+    $('list').appendChild(box);
+  });
+}
+
+function csvCell(v){ let s = String(v ?? ''); if(/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
+async function downloadCsv(e){
+  const q = encodeURIComponent(e.code);
+  try{
+    const [rows, roster] = await Promise.all([
+      api(`tada_event_checkins?event_code=eq.${q}&select=*&order=checked_in_at`),
+      api(`tada_event_survey_roster?event_code=eq.${q}&select=name,role,sort&order=sort`),
+    ]);
+    const roleOf = n => (roster.find(r => r.name === n) || {}).role || '';
+    const kindOf = r => r.kind === 'guest' ? '來賓' : (C.isFormal(roleOf(r.name)) ? '出席' : '列席');
+    const lines = [['報到時間','姓名','類別','職稱／單位','身分確認','報到的 LINE 暱稱'].map(csvCell).join(',')];
+    rows.forEach(r => lines.push([C.fmtTime(r.checked_in_at), r.name, kindOf(r), r.kind === 'guest' ? (r.org || '') : roleOf(r.name),
+      r.kind === 'guest' ? '' : (r.verified ? '已驗證' : '未驗證'), r.line_display_name || ''].map(csvCell).join(',')));
+    const done = new Set(rows.filter(r => r.kind === 'roster').map(r => r.name));
+    roster.filter(p => !done.has(p.name)).forEach(p => lines.push(['', p.name, C.isFormal(p.role) ? '出席' : '列席', p.role, '未報到', ''].map(csvCell).join(',')));
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `${e.title}_報到名單_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }catch(err){ $('list-msg').textContent = '下載失敗：' + err.message; }
+}
+function alertBox(text){ $('create-msg').className = 'msg err'; $('create-msg').textContent = text; }
+
+async function load(){
+  events = await rpc('event_checkin_overview');
+  renderList();
+}
+
+async function loadSources(){
+  const surveys = await api('tada_event_surveys?select=code,title&order=created_at.desc');
+  const keyed = new Set(events.map(e => e.code));
+  const sel = $('src'); sel.innerHTML = '';
+  sel.add(new Option('新活動（自己輸入活動名稱）', ''));
+  surveys.filter(s => !keyed.has(s.code)).forEach(s => sel.add(new Option(`沿用出席調查：${s.title}`, s.code)));
+}
+function onSrcChange(){ $('new-fields').classList.toggle('hide', !!$('src').value); }
+
+async function createEvent(){
+  const msg = $('create-msg'); msg.className = 'msg'; msg.textContent = '';
+  const existing = $('src').value;
+  const p = { existing_code: existing || null, valid_from: C.fromLocalInput($('f-from').value), valid_until: C.fromLocalInput($('f-until').value) };
+  if(!existing){
+    p.title = $('f-title').value.trim();
+    p.date_text = $('f-date').value.trim();
+    p.venue = $('f-venue').value.trim();
+    p.roster = parseRoster($('f-roster').value);
+    if(!p.title){ alertBox('請填活動名稱。'); return; }
+  }
+  if(!p.valid_from || !p.valid_until){ alertBox('請填報到開始與結束時間。'); return; }
+  const btn = $('create-btn'); btn.disabled = true;
+  try{
+    const res = await rpc('event_checkin_create', { p });
+    msg.className = 'msg ok';
+    msg.textContent = `已建立${res.roster_count ? `（名單 ${res.roster_count} 位）` : ''}。下方列表按「報到 QR Code」即可列印。`;
+    ['f-title','f-date','f-venue','f-roster'].forEach(id => { $(id).value = ''; });
+    await load(); await loadSources(); onSrcChange();
+  }catch(err){ alertBox(err.message); }
+  finally{ btn.disabled = false; }
+}
+
+function defaultWindow(){
+  const d = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  $('f-from').value = `${d}T08:00`; $('f-until').value = `${d}T22:00`;
+}
+
+TadaAuth.gate({ need:'staff', title:'活動報到管理' }).then(async ({ role }) => {
+  isAdmin = role === 'admin';
+  $('app').style.display = 'block';
+  $('create-panel').classList.toggle('hide', !isAdmin);
+  $('admin-only').classList.toggle('hide', isAdmin);
+  defaultWindow();
+  try{ await load(); if(isAdmin){ await loadSources(); onSrcChange(); } }
+  catch(e){ $('list').innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = '讀取失敗：' + e.message; $('list').appendChild(d); }
+});
+</script>
+</body>
+</html>

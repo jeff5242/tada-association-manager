@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <script src="/assets/liff-common.js"></script>
 <script src="/assets/tada-auth.js"></script>
+<script src="/survey/checkin-common.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -81,7 +82,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
   </div>
 
   <div class="panel hide" id="ck-panel">
-    <h2 class="ck-head"><span id="ck-title">現場報到</span><a id="ck-qr" href="checkin-qr.html" target="_blank" rel="noopener">報到 QR Code ↗</a></h2>
+    <h2 class="ck-head"><span id="ck-title">現場報到</span><span><a id="ck-live" href="checkin-live.html" target="_blank" rel="noopener">現場統計大螢幕 ↗</a>　<a id="ck-qr" href="checkin-qr.html" target="_blank" rel="noopener">報到 QR Code ↗</a></span></h2>
     <div class="ck-sum" id="ck-sum"></div>
     <div class="pending" id="ck-pending"></div>
     <div class="scroll"><table>
@@ -252,22 +253,24 @@ function render(ev){
 }
 
 // ── 現場報到 ─────────────────────────────────────
-// 理事：理事長、副理事長、常務理事、理事（不含候補、榮譽）；監事：常務監事、監事（不含候補）
-const isDirector = role => /理事/.test(role || '') && !/候補|榮譽/.test(role || '');
-const isSupervisor = role => /監事/.test(role || '') && !/候補/.test(role || '');
-
 function renderCheckins(ev){
   $('ck-panel').classList.toggle('hide', !ckKey);
   if(!ckKey) return;
   $('ck-qr').href = `checkin-qr.html?e=${encodeURIComponent(ev.code)}`;
-  const done = new Set(checkins.filter(c => c.kind === 'roster').map(c => c.name));
-  const count = test => `${roster.filter(r => test(r.role) && done.has(r.name)).length}／${roster.filter(r => test(r.role)).length}`;
-  const guests = checkins.filter(c => c.kind === 'guest').length;
+  $('ck-live').href = `checkin-live.html?e=${encodeURIComponent(ev.code)}`;
+  const sum = TadaCheckin.summarize(roster, checkins);
+  const done = sum.done;
+  const frac = g => `${g.in}／${g.total}`;
   $('ck-title').textContent = `現場報到（${fmtTime(ckKey.valid_from)} ～ ${fmtTime(ckKey.valid_until)}）`;
   $('ck-sum').innerHTML = '';
   $('ck-sum').append(document.createTextNode(`名單已報到 ${done.size}／${roster.length}`));
   const detail = document.createElement('span');
-  detail.textContent = `理事 ${count(isDirector)}｜監事 ${count(isSupervisor)}｜來賓 ${guests} 位`;
+  detail.textContent = [
+    sum.directors.total ? `理事 ${frac(sum.directors)}` : '',
+    sum.supervisors.total ? `監事 ${frac(sum.supervisors)}` : '',
+    sum.observers.total ? `列席 ${frac(sum.observers)}` : '',
+    `來賓 ${sum.guests} 位`,
+  ].filter(Boolean).join('｜');
   $('ck-sum').appendChild(detail);
 
   const pl = $('ck-pending'); pl.innerHTML = '';

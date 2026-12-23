@@ -85,10 +85,10 @@ select{width:100%;padding:12px 38px 12px 12px;border:1.5px solid var(--line);bor
 
     <!-- 沒驗證過：選身分 -->
     <div class="card hide" id="pick-card">
-      <div class="field">
+      <div class="field" id="kind-field">
         <span class="label">您的身分</span>
         <div class="seg">
-          <button type="button" id="kind-roster" class="on" onclick="setKind('roster')">理監事</button>
+          <button type="button" id="kind-roster" class="on" onclick="setKind('roster')">名單上有我</button>
           <button type="button" id="kind-guest" onclick="setKind('guest')">來賓</button>
         </div>
       </div>
@@ -220,6 +220,10 @@ function renderForm(){
   $('ev-title').textContent = info.title;
   $('ev-sub').textContent = [info.date_text, info.venue].filter(Boolean).join('｜');
   buildWho();
+  // 沒有名單的活動：只填姓名與單位
+  const hasRoster = (info.roster || []).length > 0;
+  show('kind-field', hasRoster);
+  setKind(hasRoster ? 'roster' : 'guest');
   const me = info.me && !isCheckedIn(info.me) ? rosterEntry(info.me) : null;
   state.useMe = !!me;
   if(me){
@@ -252,7 +256,7 @@ function collect(){
 function showDone(res){
   const r = res.kind === 'roster' ? rosterEntry(res.name) : null;
   showState('✅', res.already ? '您已經完成報到' : '報到完成',
-    res.kind === 'guest' ? '歡迎蒞臨，請依工作人員引導入座。' : `${r && r.role ? r.role + '，' : ''}歡迎出席，請入座。`,
+    res.kind === 'guest' ? '歡迎蒞臨，請依工作人員引導入座。' : `${r && r.role ? r.role + '，' : ''}歡迎蒞臨，請入座。`,
     res.name, res.checked_in_at);
 }
 
