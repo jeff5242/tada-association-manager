@@ -14,54 +14,74 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;--done:#2f7a45;}
 body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);-webkit-tap-highlight-color:transparent;}
-#app{display:none;max-width:1180px;margin:0 auto;padding:18px 20px 60px;}
-header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;position:sticky;top:0;background:var(--cream);padding:6px 0 12px;z-index:2;border-bottom:1px solid var(--line);}
+#app{display:none;flex-direction:column;gap:10px;max-width:1280px;margin:0 auto;padding:14px 20px 40px;}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;}
 h1{font-family:'Noto Serif TC',serif;font-size:24px;font-weight:900;color:var(--green-deep);line-height:1.3;}
-.meta{font-size:13px;color:var(--green-light);margin-top:4px;}
-.sum{display:flex;gap:8px;flex-wrap:wrap;}
-.chip{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;text-align:center;min-width:88px;}
-.chip .k{font-size:12px;color:var(--green-light);}
-.chip .v{font-size:22px;font-weight:700;color:var(--green-deep);font-variant-numeric:tabular-nums;}
-.chip .v small{font-size:13px;color:var(--green-light);font-weight:500;}
-.bar{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center;}
+.meta{font-size:13px;color:var(--green-light);margin-top:2px;}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;}
+.tab{background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 12px;text-align:center;min-width:84px;min-height:56px;font-family:inherit;cursor:pointer;line-height:1.25;}
+.tab .k{font-size:14px;font-weight:700;color:var(--green-mid);}
+.tab .v{font-size:20px;font-weight:700;color:var(--green-deep);font-variant-numeric:tabular-nums;}
+.tab .v small{font-size:13px;color:var(--green-light);font-weight:500;}
+.tab[aria-pressed="true"]{background:var(--green-deep);border-color:var(--green-deep);}
+.tab[aria-pressed="true"] .k{color:var(--gold-light);}
+.tab[aria-pressed="true"] .v,.tab[aria-pressed="true"] .v small{color:#fff;}
 .bar input{flex:1;min-width:200px;padding:12px 14px;font-size:17px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;outline:none;background:#fff;}
 .bar input:focus{border-color:var(--gold);}
-.msg{min-height:22px;margin-top:10px;font-size:15px;font-weight:700;}
+.head{display:flex;align-items:center;gap:12px;min-height:44px;}
+.msg{flex:1;min-width:0;font-size:16px;font-weight:700;}
 .msg.ok{color:var(--done);}
 .msg.err{color:var(--red);}
-h2{font-size:15px;color:var(--green-deep);margin:22px 0 10px;letter-spacing:.06em;}
+h2{font-size:16px;color:var(--green-deep);letter-spacing:.06em;white-space:nowrap;}
 h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;}
-.tile{position:relative;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px 14px 12px;min-height:84px;font-family:inherit;cursor:pointer;color:var(--ink);transition:transform .08s;}
+.pager{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--green-deep);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.pager button{min-height:44px;padding:0 16px;font-size:15px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--green-deep);color:var(--gold-light);cursor:pointer;}
+.pager button:disabled{opacity:.3;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-content:start;}
+.tile{position:relative;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:6px 12px;min-width:0;min-height:84px;font-family:inherit;line-height:1.25;cursor:pointer;color:var(--ink);transition:transform .08s;overflow:hidden;}
+.tile > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tile:active{transform:scale(.97);}
 .tile .n{font-size:22px;font-weight:700;color:var(--green-deep);}
-.tile .r{font-size:13px;color:var(--green-light);margin-top:4px;}
-.tile .s{font-size:12px;margin-top:6px;color:#9a917c;}
+.tile .r{font-size:13px;color:var(--green-light);margin-top:2px;}
+.tile .s{font-size:12px;margin-top:3px;color:#7d745f;}
 .tile.done{background:var(--done);border-color:var(--done);}
+.tile.done .n{padding-right:22px;}
 .tile.done .n,.tile.done .r{color:#fff;}
 .tile.done .s{color:#d6ecd9;font-weight:700;}
-.tile.done::after{content:'✓';position:absolute;top:10px;right:12px;font-size:22px;color:#fff;font-weight:700;}
+.tile.done::after{content:'✓';position:absolute;top:6px;right:12px;font-size:22px;color:#fff;font-weight:700;}
 .tile:disabled{opacity:.6;}
-.tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
-.guest-form{display:flex;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;}
+.tile:focus-visible,.tab:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+.guest-form{display:flex;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;}
 .guest-form input{flex:1;min-width:160px;padding:12px;font-size:16px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;outline:none;}
 .guest-form input:focus{border-color:var(--gold);}
 .guest-form button{padding:12px 22px;font-size:16px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--green-deep);color:var(--gold-light);cursor:pointer;}
-.links{font-size:13px;}
+.links{font-size:13px;white-space:nowrap;padding-top:8px;}
 .links a{color:var(--green-mid);font-weight:700;text-decoration:none;margin-left:12px;}
-.empty{color:var(--green-light);font-size:14px;padding:8px 0;}
+.empty{grid-column:1/-1;color:var(--green-light);font-size:15px;padding:8px 0;}
 .hide{display:none !important;}
 @media (prefers-reduced-motion: reduce){.tile{transition:none;}}
-.layout{display:grid;grid-template-columns:1fr;gap:20px;}
-@media (min-width: 960px){.layout{grid-template-columns:1fr 260px;align-items:start;}.qr-card{position:sticky;top:120px;}}
-@media (max-width: 959px){.qr-card{order:-1;}}
-.qr-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;gap:16px;align-items:center;margin-top:16px;}
-@media (min-width: 960px){.qr-card{flex-direction:column;text-align:center;}}
-.qr-card .qr{width:200px;height:200px;flex:none;display:flex;align-items:center;justify-content:center;}
-.qr-card .qr img,.qr-card .qr canvas{width:200px !important;height:200px !important;}
+.layout{display:flex;flex-direction:column;gap:14px;}
+.main{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.qr-card{--qr:200px;order:-1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;gap:16px;align-items:center;}
+.qr-card .qr{width:var(--qr);height:var(--qr);flex:none;display:flex;align-items:center;justify-content:center;}
+.qr-card .qr img,.qr-card .qr canvas{width:var(--qr) !important;height:var(--qr) !important;}
 .qr-card .t{font-size:16px;font-weight:700;color:var(--green-deep);}
 .qr-card .d{font-size:13px;color:var(--green-light);margin-top:4px;line-height:1.6;}
 .qr-card button{margin-top:10px;padding:10px 16px;font-size:15px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--green-deep);color:var(--gold-light);cursor:pointer;}
+@media (max-width: 480px){.qr-card{--qr:130px;}}
+/* 平板與電腦：整頁固定一個畫面高，不捲動；放不下的名字用分頁（條件要和 JS 的 FIT_QUERY 一致） */
+@media (min-width: 700px) and (min-height: 560px){
+  html,body{height:100%;overflow:hidden;}
+  #app{height:100vh;height:100dvh;padding-bottom:14px;}
+  .layout,.main,#grid{flex:1;min-height:0;}
+  #grid{overflow:hidden;}
+  .qr-card{--qr:150px;}
+}
+@media (min-width: 960px){
+  .layout{flex-direction:row;}
+  .qr-card{--qr:200px;order:0;flex:none;width:234px;align-self:flex-start;flex-direction:column;gap:10px;text-align:center;}
+}
 #qr-full{position:fixed;inset:0;z-index:10;background:var(--green-deep);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:24px;text-align:center;}
 #qr-full.on{display:flex;}
 #qr-full h2{font-family:'Noto Serif TC',serif;font-size:clamp(24px,4vw,44px);color:var(--gold-light);margin:0;letter-spacing:.04em;}
@@ -79,26 +99,31 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
       <h1 id="ev-title">報到台</h1>
       <div class="meta" id="ev-meta"></div>
     </div>
-    <div class="sum" id="sum"></div>
+    <span class="links"><a id="lk-live" href="#" target="_blank" rel="noopener">現場統計 ↗</a><a id="lk-list" href="#" target="_blank" rel="noopener">報到名單 ↗</a></span>
   </header>
 
   <div class="bar">
+    <div class="tabs" id="tabs" role="group" aria-label="選擇要顯示的名單"></div>
     <input type="search" id="q" placeholder="搜尋姓名或職稱" autocomplete="off" aria-label="搜尋姓名或職稱">
-    <span class="links"><a id="lk-live" href="#" target="_blank" rel="noopener">現場統計 ↗</a><a id="lk-list" href="#" target="_blank" rel="noopener">報到名單 ↗</a></span>
   </div>
-  <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
   <div class="layout">
-  <div>
-  <div id="groups"></div>
-
-  <h2>來賓報到<small>名單上沒有的人</small></h2>
-  <div class="guest-form">
-    <input id="g-name" maxlength="40" placeholder="姓名" aria-label="來賓姓名">
-    <input id="g-org" maxlength="60" placeholder="單位與職稱（選填）" aria-label="來賓單位與職稱">
-    <button type="button" id="g-btn" onclick="checkinGuest()">來賓報到</button>
-  </div>
-  <div class="grid" id="guests" style="margin-top:10px"></div>
+  <div class="main">
+    <div class="head">
+      <h2 id="list-title"></h2>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <div class="pager hide" id="pager">
+        <button type="button" id="pg-prev" onclick="turnPage(-1)">上一頁</button>
+        <span id="pg-no"></span>
+        <button type="button" id="pg-next" onclick="turnPage(1)">下一頁</button>
+      </div>
+    </div>
+    <div class="guest-form hide" id="guest-form">
+      <input id="g-name" maxlength="40" placeholder="姓名" aria-label="來賓姓名">
+      <input id="g-org" maxlength="60" placeholder="單位與職稱（選填）" aria-label="來賓單位與職稱">
+      <button type="button" id="g-btn" onclick="checkinGuest()">來賓報到</button>
+    </div>
+    <div class="grid" id="grid"></div>
   </div>
   <aside class="qr-card" id="qr-card" aria-label="報到 QR Code">
     <div class="qr" id="qr-small"></div>
@@ -131,6 +156,12 @@ let busy = new Set();
 let qrUrl = '';
 const LIFF_ID = (window.TADA_LIFF_IDS || {}).survey;
 const QR_FULL_RATIO = 0.6;
+// 一頁式版面：這個條件要和 CSS 的 @media 一致；不符合時（手機）照一般網頁捲動
+const FIT_QUERY = matchMedia('(min-width: 700px) and (min-height: 560px)');
+const TILE = { minW: 150, minH: 84, maxH: 120, gap: 10, minCols: 4 };
+let tab = 'all';
+let page = 0;
+let pageCount = 1;
 
 function drawQr(el, size){
   el.innerHTML = '';
@@ -182,12 +213,32 @@ const rpc = (fn, body) => api(`rpc/${fn}`, { method:'POST', headers: Object.assi
 
 function say(text, kind){ $('msg').textContent = text; $('msg').className = 'msg ' + (kind || ''); }
 
-function chip(label, val, total){
-  const d = document.createElement('div'); d.className = 'chip';
+function tabButton(key, label, val, total){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tab';
+  b.setAttribute('aria-pressed', String(tab === key));
   const k = document.createElement('div'); k.className = 'k'; k.textContent = label;
   const v = document.createElement('div'); v.className = 'v'; v.append(document.createTextNode(val));
   if(total != null){ const s = document.createElement('small'); s.textContent = `／${total}`; v.appendChild(s); }
-  d.append(k, v); return d;
+  b.append(k, v);
+  b.onclick = () => { tab = key; page = 0; $('q').value = ''; render(); };
+  return b;
+}
+
+function turnPage(step){ page += step; render(); }
+
+// 依名單區實際大小，算出一頁要排幾欄、放幾個人
+function fitGrid(count){
+  const g = $('grid');
+  if(!FIT_QUERY.matches){ g.style.gridTemplateColumns = ''; g.style.gridAutoRows = ''; return Math.max(count, 1); }
+  const fit = (size, min) => Math.max(1, Math.floor((size + TILE.gap) / (min + TILE.gap)));
+  const maxCols = fit(g.clientWidth, TILE.minW), maxRows = fit(g.clientHeight, TILE.minH);
+  let cols = Math.min(TILE.minCols, maxCols);
+  while(cols < maxCols && Math.ceil(count / cols) > maxRows) cols++;
+  const rows = Math.min(maxRows, Math.max(1, Math.ceil(count / cols)));
+  const rowH = Math.min(TILE.maxH, Math.floor((g.clientHeight - TILE.gap * (rows - 1)) / rows));
+  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  g.style.gridAutoRows = `${rowH}px`;
+  return cols * maxRows;
 }
 
 function tile(name, sub, rec, onClick){
@@ -205,34 +256,41 @@ function tile(name, sub, rec, onClick){
 function render(){
   const byName = new Map(checkins.map(c => [c.name, c]));
   const sum = C.summarize(roster, checkins);
-  const box = $('sum'); box.innerHTML = '';
-  box.appendChild(chip('已報到', sum.total));
-  if(sum.directors.total) box.appendChild(chip('理事', sum.directors.in, sum.directors.total));
-  if(sum.supervisors.total) box.appendChild(chip('監事', sum.supervisors.in, sum.supervisors.total));
-  if(sum.observers.total) box.appendChild(chip('列席', sum.observers.in, sum.observers.total));
-  box.appendChild(chip('來賓', sum.guests));
+  const person = r => ({ name: r.name, sub: r.role, rec: byName.get(r.name) });
+  const guests = checkins.filter(c => c.kind === 'guest').map(c => ({ name: c.name, sub: c.org || '來賓', rec: c }));
+  const directors = roster.filter(r => C.isDirector(r.role)).map(person);
+  const supervisors = roster.filter(r => C.isSupervisor(r.role)).map(person);
+  const others = roster.filter(r => !C.isFormal(r.role)).map(person);
+  const views = [
+    { key: 'all', label: '全部', list: [...directors, ...supervisors, ...others, ...guests], in: sum.total, show: true },
+    { key: 'directors', label: '理事', list: directors, in: sum.directors.in, show: directors.length },
+    { key: 'supervisors', label: '監事', list: supervisors, in: sum.supervisors.in, show: supervisors.length },
+    { key: 'observers', label: directors.length || supervisors.length ? '列席' : '名單', list: others, in: sum.observers.in, show: others.length },
+    { key: 'guests', label: '來賓', list: guests, in: sum.guests, show: true },
+  ].filter(v => v.show);
+  const view = views.find(v => v.key === tab) || views[0];
+  $('tabs').replaceChildren(...views.map(v => tabButton(v.key, v.label, v.in, v.key === 'guests' ? null : v.list.length)));
 
   const q = $('q').value.trim();
-  const match = r => !q || r.name.includes(q) || (r.role || '').includes(q);
-  const groups = $('groups'); groups.innerHTML = '';
-  const sections = [
-    ['出席：理事、監事', roster.filter(r => C.isFormal(r.role))],
-    [roster.some(r => C.isFormal(r.role)) ? '列席' : '名單', roster.filter(r => !C.isFormal(r.role))],
-  ];
-  sections.forEach(([title, list]) => {
-    if(!list.length) return;
-    const shown = list.filter(match);
-    const h = document.createElement('h2'); h.textContent = title;
-    const sm = document.createElement('small'); sm.textContent = `${list.filter(r => byName.has(r.name)).length}／${list.length} 已報到`; h.appendChild(sm);
-    const g = document.createElement('div'); g.className = 'grid';
-    if(!shown.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '沒有符合的名字。'; g.appendChild(e); }
-    shown.forEach(r => g.appendChild(tile(r.name, r.role, byName.get(r.name), () => onTile(r.name, byName.get(r.name)))));
-    groups.append(h, g);
-  });
+  const shown = view.list.filter(p => !q || p.name.includes(q) || (p.sub || '').includes(q));
+  $('list-title').textContent = q ? `搜尋結果 ${shown.length} 人` : view.key === 'guests' ? '來賓：名單上沒有的人' : view.label;
+  $('guest-form').classList.toggle('hide', view.key !== 'guests');
 
-  const gl = $('guests'); gl.innerHTML = '';
-  checkins.filter(c => c.kind === 'guest' && match({ name: c.name, role: c.org })).forEach(c =>
-    gl.appendChild(tile(c.name, c.org || '來賓', c, () => onTile(c.name, c))));
+  const perPage = fitGrid(shown.length);
+  pageCount = Math.max(1, Math.ceil(shown.length / perPage));
+  page = Math.min(Math.max(page, 0), pageCount - 1);
+  $('pager').classList.toggle('hide', pageCount === 1);
+  $('pg-no').textContent = `${page + 1}／${pageCount}`;
+  $('pg-prev').disabled = page === 0;
+  $('pg-next').disabled = page === pageCount - 1;
+
+  const grid = $('grid');
+  grid.replaceChildren(...shown.slice(page * perPage, (page + 1) * perPage).map(p => tile(p.name, p.sub, p.rec, () => onTile(p.name, p.rec))));
+  if(!shown.length){
+    const e = document.createElement('div'); e.className = 'empty';
+    e.textContent = q ? '沒有符合的名字。名單上沒有的人，請按「來賓」報到。' : view.key === 'guests' ? '還沒有來賓報到。' : '沒有名單。';
+    grid.appendChild(e);
+  }
 }
 
 async function onTile(name, rec){
@@ -281,7 +339,7 @@ async function refresh(){
 }
 
 TadaAuth.gate({ need:'staff', title:'報到台' }).then(async () => {
-  $('app').style.display = 'block';
+  $('app').style.display = 'flex';
   if(!code){ say('網址缺少活動代碼（?e=…），請從「活動報到管理」開啟。', 'err'); return; }
   $('lk-live').href = `checkin-live.html?e=${encodeURIComponent(code)}`;
   $('lk-list').href = `results.html?e=${encodeURIComponent(code)}`;
@@ -297,7 +355,9 @@ TadaAuth.gate({ need:'staff', title:'報到台' }).then(async () => {
     roster = r;
     $('qf-title').textContent = ev[0].title;
   }catch(e){ say('讀取活動失敗：' + e.message, 'err'); return; }
-  $('q').addEventListener('input', render);
+  // 搜尋一律找全部的人，不受目前分類影響
+  $('q').addEventListener('input', () => { tab = 'all'; page = 0; render(); });
+  new ResizeObserver(() => render()).observe($('grid'));
   $('g-name').addEventListener('keydown', e => { if(e.key === 'Enter') checkinGuest(); });
   await Promise.all([refresh(), loadQr()]);
   setInterval(() => { if(!document.hidden) refresh(); }, REFRESH_MS);
