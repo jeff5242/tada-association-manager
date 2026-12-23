@@ -168,6 +168,8 @@ async function initLine(){
   const liffId = (window.TADA_LIFF_IDS || {}).survey;
   if(!liffId || !window.liff) return null;
   await liff.init({ liffId });
+  // 在 LINE 裡開卻沒登入：不再跳登入頁（會卡在「登入中」），請使用者重掃
+  if(!liff.isLoggedIn() && liff.isInClient()) return null;
   if(!liff.isLoggedIn()){
     if(sessionStorage.getItem(LOGIN_ATTEMPT_KEY)){ sessionStorage.removeItem(LOGIN_ATTEMPT_KEY); return null; }
     sessionStorage.setItem(LOGIN_ATTEMPT_KEY, '1');
@@ -290,7 +292,7 @@ async function init(){
   let profile = null;
   try{ profile = await initLine(); }catch(e){}
   if(!profile || !profile.userId){
-    showState('📱', '請用 LINE 開啟報到頁', '請用手機相機或 LINE 掃描會場的報到 QR Code，並允許 LINE 登入。'); return;
+    showState('📱', 'LINE 登入沒有完成', '請關閉這個畫面，再用手機相機或 LINE 重新掃描會場的報到 QR Code。仍無法報到時，請找現場工作人員。'); return;
   }
   state.responderId = profile.userId;
   state.lineName = profile.displayName || null;

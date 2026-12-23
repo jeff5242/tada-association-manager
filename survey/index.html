@@ -749,11 +749,21 @@ function checkinKeyFromUrl(){
   return '';
 }
 
+const LIFF_INIT_TIMEOUT_MS = 8000;
+async function initLiffForRedirect(){
+  const liffId = (window.TADA_LIFF_IDS || {}).survey;
+  if(!liffId || !window.liff) return;
+  try{ await Promise.race([liff.init({ liffId }), new Promise(r => setTimeout(r, LIFF_INIT_TIMEOUT_MS))]); }catch(e){}
+}
+
 async function init(){
   const code = eventCodeFromUrl();
   const checkinKey = checkinKeyFromUrl();
   if(checkinKey){
-    location.replace(`checkin.html?e=${encodeURIComponent(code)}&k=${encodeURIComponent(checkinKey)}`);
+    // 先在端點頁完成 LIFF 初始化：LINE 把登入憑證放在網址 # 後面，
+    // 沒初始化就轉頁會弄丟憑證，報到頁只能重新登入而卡在「登入中」
+    await initLiffForRedirect();
+    location.replace(`checkin.html?e=${encodeURIComponent(code)}&k=${encodeURIComponent(checkinKey)}${location.hash}`);
     return;
   }
   const profile = await initLine(code);
