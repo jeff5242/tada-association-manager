@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>現場報到｜TADA 台灣科技農企業發展協會</title>
+<meta name="robots" content="noindex">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="../assets/liff-common.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);min-height:100vh;padding:0 0 40px;}
+.top-bar{height:4px;background:linear-gradient(90deg,var(--green-mid),var(--gold),var(--gold-light),var(--gold),var(--green-mid));}
+.wrap{max-width:520px;margin:0 auto;padding:24px 20px;}
+.head{text-align:center;margin-bottom:22px;}
+.kick{font-size:11px;letter-spacing:0.3em;color:var(--gold);font-weight:600;margin-bottom:6px;}
+.title{font-family:'Noto Serif TC',serif;font-size:24px;font-weight:900;color:var(--green-deep);line-height:1.35;text-wrap:balance;}
+.sub{font-size:13px;color:var(--green-light);margin-top:8px;line-height:1.7;}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(30,51,32,0.05);}
+.field{margin-bottom:18px;}
+.field:last-child{margin-bottom:0;}
+.label{font-size:14px;font-weight:700;color:var(--green-deep);margin-bottom:9px;display:block;}
+.seg{display:flex;gap:10px;}
+.seg button{flex:1;padding:13px;font-size:15px;font-family:inherit;font-weight:700;border:1.5px solid var(--line);background:#fff;color:var(--green-light);border-radius:8px;cursor:pointer;}
+.seg button.on{border-color:var(--green-mid);background:var(--green-mid);color:#fff;}
+input[type=text],input[type=tel]{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff;outline:none;}
+input:focus,select:focus{border-color:var(--gold);}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+select{width:100%;padding:12px 38px 12px 12px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;font-size:16px;color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235a8a60' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;appearance:none;-webkit-appearance:none;outline:none;}
+.verify{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--green-deep);}
+.verify .mask{letter-spacing:.04em;white-space:nowrap;}
+.verify input{width:88px;text-align:center;font-size:20px;font-weight:700;letter-spacing:.3em;}
+.hint{font-size:12px;color:var(--green-light);margin-top:6px;line-height:1.6;}
+.me{text-align:center;padding:8px 0 4px;}
+.me .hello{font-size:14px;color:var(--green-light);}
+.me .name{font-family:'Noto Serif TC',serif;font-size:30px;font-weight:900;color:var(--green-deep);margin-top:6px;}
+.me .role{font-size:14px;color:var(--gold);font-weight:700;margin-top:4px;}
+.link{display:block;margin:16px auto 0;background:none;border:none;font-family:inherit;font-size:13px;color:var(--green-light);text-decoration:underline;cursor:pointer;}
+.submit{width:100%;padding:17px;font-size:18px;font-weight:700;font-family:inherit;background:var(--green-deep);color:var(--gold-light);border:none;border-radius:10px;cursor:pointer;letter-spacing:0.2em;}
+.submit:active{opacity:.85;}
+.submit:disabled{opacity:.5;}
+.err{background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.3);color:var(--red);font-size:14px;padding:12px;border-radius:8px;margin-bottom:14px;line-height:1.6;}
+.state{text-align:center;padding:56px 20px;}
+.state .ic{font-size:64px;margin-bottom:16px;line-height:1;}
+.state .msg{font-size:20px;color:var(--green-deep);font-weight:900;line-height:1.6;}
+.state .who{font-family:'Noto Serif TC',serif;font-size:32px;font-weight:900;color:var(--green-deep);margin-top:14px;}
+.state .sub2{font-size:15px;color:var(--green-light);margin-top:10px;line-height:1.8;}
+.state .time{display:inline-block;margin-top:16px;padding:6px 16px;border-radius:20px;background:rgba(45,82,53,0.1);color:var(--green-mid);font-weight:700;font-variant-numeric:tabular-nums;}
+.loading{text-align:center;padding:80px 20px;color:var(--green-light);font-size:14px;}
+.hide{display:none !important;}
+</style>
+</head>
+<body>
+<div class="top-bar"></div>
+<div class="wrap">
+  <div id="loading" class="loading">報到頁載入中…</div>
+
+  <div id="state-view" class="state hide">
+    <div class="ic" id="st-ic"></div>
+    <div class="msg" id="st-msg"></div>
+    <div class="who hide" id="st-who"></div>
+    <div class="sub2" id="st-sub"></div>
+    <div class="time hide" id="st-time"></div>
+  </div>
+
+  <div id="form-view" class="hide">
+    <div class="head">
+      <div class="kick">現 場 報 到</div>
+      <div class="title" id="ev-title"></div>
+      <div class="sub" id="ev-sub"></div>
+    </div>
+
+    <div id="err-box"></div>
+
+    <!-- 這個 LINE 帳號已在出席調查驗證過本人：一鍵報到 -->
+    <div class="card hide" id="me-card">
+      <div class="me">
+        <div class="hello">您好</div>
+        <div class="name" id="me-name"></div>
+        <div class="role" id="me-role"></div>
+      </div>
+    </div>
+
+    <!-- 沒驗證過：選身分 -->
+    <div class="card hide" id="pick-card">
+      <div class="field">
+        <span class="label">您的身分</span>
+        <div class="seg">
+          <button type="button" id="kind-roster" class="on" onclick="setKind('roster')">理監事</button>
+          <button type="button" id="kind-guest" onclick="setKind('guest')">來賓</button>
+        </div>
+      </div>
+      <div id="roster-fields">
+        <div class="field">
+          <label class="label" for="who">您的姓名</label>
+          <select id="who" onchange="onWhoChange()"></select>
+        </div>
+        <div class="field hide" id="verify-field">
+          <span class="label">請輸入手機後三碼確認身分</span>
+          <div class="verify">
+            <span class="mask" id="verify-mask"></span>
+            <input type="tel" id="last3" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="手機後三碼" placeholder="___">
+          </div>
+          <div class="hint">和會員名冊登記的手機比對，只用來確認是本人。</div>
+        </div>
+      </div>
+      <div id="guest-fields" class="hide">
+        <div class="field">
+          <label class="label" for="guest-name">姓名</label>
+          <input type="text" id="guest-name" maxlength="40" autocomplete="name">
+        </div>
+        <div class="field">
+          <label class="label" for="guest-org">單位與職稱</label>
+          <input type="text" id="guest-org" maxlength="60" placeholder="例：○○公司 總經理">
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="submit" id="submit-btn" onclick="doCheckin()">報到</button>
+    <button type="button" class="link hide" id="not-me" onclick="showPicker()">我不是這位，改選其他人</button>
+  </div>
+</div>
+
+<script>
+const LOGIN_ATTEMPT_KEY = 'tadaCheckinLoginAttempt';
+const state = { code:'', key:'', responderId:'', lineName:null, info:null, kind:'roster', useMe:false };
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+const digits = s => String(s || '').replace(/\D/g, '');
+const fmtClock = t => new Date(t).toLocaleTimeString('zh-TW', { timeZone:'Asia/Taipei', hour:'2-digit', minute:'2-digit', hour12:false });
+const fmtWhen = t => new Date(t).toLocaleString('zh-TW', { timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+
+async function rpc(name, body){
+  const res = await fetch(`${window.TADA_SB_URL}/rest/v1/rpc/${name}`, {
+    method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, window.tadaSbHeaders()), body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if(!res.ok) throw new Error((data && data.message) || ('HTTP ' + res.status));
+  return data;
+}
+
+// e＝場次、k＝報到碼；從 https://liff.line.me/{id}?e=…&k=… 進來時，LIFF 初始化前參數包在 liff.state 裡
+function urlParam(name){
+  const q = new URLSearchParams(location.search);
+  if(q.get(name)) return q.get(name);
+  const ls = q.get('liff.state');
+  if(ls){ try{ return new URLSearchParams(decodeURIComponent(ls).replace(/^[^?]*\?/, '')).get(name) || ''; }catch(e){} }
+  return '';
+}
+
+function showState(ic, msg, sub, who, at){
+  show('loading', false); show('form-view', false); show('state-view', true);
+  $('st-ic').textContent = ic; $('st-msg').textContent = msg; $('st-sub').textContent = sub || '';
+  $('st-who').textContent = who || ''; show('st-who', !!who);
+  $('st-time').textContent = at ? `報到時間 ${fmtClock(at)}` : ''; show('st-time', !!at);
+}
+function showErr(msg){
+  $('err-box').innerHTML = '';
+  if(!msg) return;
+  const d = document.createElement('div'); d.className = 'err'; d.textContent = msg; $('err-box').appendChild(d);
+}
+
+// 報到一定要用 LINE：登入失敗時說清楚，不要空白頁
+async function initLine(){
+  const liffId = (window.TADA_LIFF_IDS || {}).survey;
+  if(!liffId || !window.liff) return null;
+  await liff.init({ liffId });
+  if(!liff.isLoggedIn()){
+    if(sessionStorage.getItem(LOGIN_ATTEMPT_KEY)){ sessionStorage.removeItem(LOGIN_ATTEMPT_KEY); return null; }
+    sessionStorage.setItem(LOGIN_ATTEMPT_KEY, '1');
+    // 回跳網址只帶我們自己的 e、k，不帶 LINE 的 code/state
+    liff.login({ redirectUri: location.origin + location.pathname + `?e=${encodeURIComponent(state.code)}&k=${encodeURIComponent(state.key)}` });
+    return new Promise(() => {});
+  }
+  sessionStorage.removeItem(LOGIN_ATTEMPT_KEY);
+  return await liff.getProfile();
+}
+
+const rosterEntry = name => (state.info.roster || []).find(r => r.name === name);
+const isCheckedIn = name => (state.info.checked_in_names || []).includes(name);
+function maskFor(r){ return r && r.mobile_hint ? `${r.mobile_hint}-•••-` : '手機末三碼'; }
+
+function buildWho(){
+  const sel = $('who');
+  sel.innerHTML = '';
+  const ph = new Option('請選擇您的姓名', ''); ph.disabled = true; ph.selected = true; sel.add(ph);
+  (state.info.roster || []).forEach(r => {
+    const done = isCheckedIn(r.name);
+    const o = new Option(`${r.role ? r.role + '｜' : ''}${r.name}${done ? '（已報到）' : ''}`, r.name);
+    o.disabled = done;
+    sel.add(o);
+  });
+}
+function onWhoChange(){
+  const r = rosterEntry($('who').value);
+  show('verify-field', !!r && r.has_mobile);
+  if(r) $('verify-mask').textContent = maskFor(r);
+  $('last3').value = '';
+  showErr('');
+}
+function setKind(k){
+  state.kind = k;
+  $('kind-roster').classList.toggle('on', k === 'roster');
+  $('kind-guest').classList.toggle('on', k === 'guest');
+  show('roster-fields', k === 'roster');
+  show('guest-fields', k === 'guest');
+  showErr('');
+}
+function showPicker(){
+  state.useMe = false;
+  show('me-card', false); show('not-me', false); show('pick-card', true);
+}
+
+function renderForm(){
+  const info = state.info;
+  document.title = `${info.title}｜現場報到｜TADA`;
+  $('ev-title').textContent = info.title;
+  $('ev-sub').textContent = [info.date_text, info.venue].filter(Boolean).join('｜');
+  buildWho();
+  const me = info.me && !isCheckedIn(info.me) ? rosterEntry(info.me) : null;
+  state.useMe = !!me;
+  if(me){
+    $('me-name').textContent = me.name;
+    $('me-role').textContent = me.role || '';
+  }
+  show('me-card', !!me); show('not-me', !!me); show('pick-card', !me);
+  show('loading', false); show('form-view', true);
+}
+
+function collect(){
+  const base = { event_code: state.code, key: state.key, responder_id: state.responderId, line_display_name: state.lineName };
+  if(state.useMe) return Object.assign(base, { name: state.info.me });
+  if(state.kind === 'guest'){
+    const name = $('guest-name').value.trim();
+    if(!name) return { error:'請輸入您的姓名。' };
+    return Object.assign(base, { guest: true, name, org: $('guest-org').value.trim() });
+  }
+  const name = $('who').value;
+  if(!name) return { error:'請選擇您的姓名。' };
+  const p = Object.assign(base, { name });
+  if(rosterEntry(name).has_mobile){
+    const last3 = digits($('last3').value);
+    if(last3.length !== 3) return { error:'請輸入手機後三碼。' };
+    p.mobile_last3 = last3;
+  }
+  return p;
+}
+
+function showDone(res){
+  const r = res.kind === 'roster' ? rosterEntry(res.name) : null;
+  showState('✅', res.already ? '您已經完成報到' : '報到完成',
+    res.kind === 'guest' ? '歡迎蒞臨，請依工作人員引導入座。' : `${r && r.role ? r.role + '，' : ''}歡迎出席，請入座。`,
+    res.name, res.checked_in_at);
+}
+
+async function doCheckin(){
+  showErr('');
+  const p = collect();
+  if(p.error){ showErr(p.error); return; }
+  const btn = $('submit-btn');
+  btn.disabled = true; btn.textContent = '報到中…';
+  try{
+    const res = await rpc('event_checkin', { p });
+    if(res && res.ok === false){
+      if(res.reason){ showState('⏰', res.error, ''); return; }
+      showErr(res.error); $('last3').value = '';
+      return;
+    }
+    showDone(res);
+  }catch(e){
+    showErr(e.message);
+  }finally{
+    btn.disabled = false; btn.textContent = '報到';
+  }
+}
+
+async function init(){
+  state.code = urlParam('e');
+  state.key = urlParam('k');
+  if(!state.code || !state.key){
+    showState('📷', '請掃描會場的報到 QR Code', '報到 QR Code 張貼在會場報到處。'); return;
+  }
+  let profile = null;
+  try{ profile = await initLine(); }catch(e){}
+  if(!profile || !profile.userId){
+    showState('📱', '請用 LINE 開啟報到頁', '請用手機相機或 LINE 掃描會場的報到 QR Code，並允許 LINE 登入。'); return;
+  }
+  state.responderId = profile.userId;
+  state.lineName = profile.displayName || null;
+
+  let info;
+  try{ info = await rpc('event_checkin_info', { p_code: state.code, p_key: state.key, p_responder: state.responderId }); }
+  catch(e){ showState('⚠️', '報到資料讀取失敗', '請稍後再掃一次，或找現場工作人員。（' + e.message + '）'); return; }
+  if(!info || !info.ok){
+    const reason = info && info.reason;
+    if(reason === 'not_yet') showState('⏰', '還沒到報到時間', `報到從 ${fmtWhen(info.valid_from)} 開始，請稍後再掃一次。`);
+    else if(reason === 'closed') showState('⏰', '報到時間已經結束', '請找現場工作人員協助。');
+    else showState('📷', '這個報到 QR Code 無效', '請掃描會場張貼的報到 QR Code。');
+    return;
+  }
+  state.info = info;
+  if(info.done){ showDone(Object.assign({ already:true }, info.done)); return; }
+  renderForm();
+}
+
+$('last3').addEventListener('input', e => { e.target.value = digits(e.target.value).slice(0, 3); });
+init();
+</script>
+</body>
+</html>

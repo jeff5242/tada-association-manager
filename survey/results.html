@@ -27,6 +27,11 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-
 .stat .k{font-size:12px;color:var(--green-light);letter-spacing:.06em;}
 .stat .v{font-size:28px;font-weight:700;color:var(--green-deep);font-variant-numeric:tabular-nums;margin-top:2px;}
 .stat .v small{font-size:13px;font-weight:500;color:var(--green-light);margin-left:4px;}
+.ck-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.ck-head a{font-size:13px;font-weight:700;color:var(--green-mid);text-decoration:none;white-space:nowrap;}
+.ck-sum{padding:12px 16px;font-size:15px;color:var(--green-deep);font-weight:700;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);}
+.ck-sum span{font-weight:500;color:var(--green-light);margin-left:10px;}
+.ck-undo{font-size:12px;padding:4px 10px;color:var(--red);}
 .panel{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:18px;}
 .panel h2{font-size:14px;color:var(--green-deep);padding:12px 16px;border-bottom:1px solid var(--line);}
 .scroll{overflow-x:auto;}
@@ -75,6 +80,16 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
     <div class="stat hide" id="s-roster-box"><div class="k">名單已回覆</div><div class="v" id="s-roster">0</div></div>
   </div>
 
+  <div class="panel hide" id="ck-panel">
+    <h2 class="ck-head"><span id="ck-title">現場報到</span><a id="ck-qr" href="checkin-qr.html" target="_blank" rel="noopener">報到 QR Code ↗</a></h2>
+    <div class="ck-sum" id="ck-sum"></div>
+    <div class="pending" id="ck-pending"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>報到時間</th><th>姓名</th><th>職稱／單位</th><th>身分確認</th><th>報到的 LINE 暱稱</th><th></th></tr></thead>
+      <tbody id="ck-body"></tbody>
+    </table></div>
+  </div>
+
   <div class="panel hide" id="pending-panel">
     <h2 id="pending-title">尚未回覆</h2>
     <div class="pending" id="pending-list"></div>
@@ -103,6 +118,8 @@ const H = window.TADA_SB_HEADERS;   // 帶登入者權杖；RLS 只放行 staff�
 let events = [];
 let rows = [];
 let roster = [];
+let checkins = [];
+let ckKey = null;     // 這場有報到碼才顯示現場報到
 
 const $ = id => document.getElementById(id);
 const fmtTime = t => new Date(t).toLocaleString('zh-TW', { timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
@@ -154,10 +171,15 @@ async function loadResponses(){
   $('ev-title').textContent = ev.title;
   $('ev-sub').textContent = [ev.date_text, ev.venue, ev.is_open ? '回覆開放中' : '回覆已關閉'].filter(Boolean).join('｜');
   try{
-    [rows, roster] = await Promise.all([
-      getJson(`tada_event_survey_responses?event_code=eq.${encodeURIComponent(ev.code)}&select=*&order=updated_at.desc`),
-      getJson(`tada_event_survey_roster?event_code=eq.${encodeURIComponent(ev.code)}&select=name,role,sort&order=sort`).catch(() => []),
+    const code = encodeURIComponent(ev.code);
+    let keys;
+    [rows, roster, keys, checkins] = await Promise.all([
+      getJson(`tada_event_survey_responses?event_code=eq.${code}&select=*&order=updated_at.desc`),
+      getJson(`tada_event_survey_roster?event_code=eq.${code}&select=name,role,sort&order=sort`).catch(() => []),
+      getJson(`tada_event_checkin_keys?event_code=eq.${code}&select=valid_from,valid_until`).catch(() => []),
+      getJson(`tada_event_checkins?event_code=eq.${code}&select=*&order=checked_in_at.desc`).catch(() => []),
     ]);
+    ckKey = keys[0] || null;
   }catch(e){ showErr('讀取回覆失敗：' + e.message); return; }
   render(ev);
 }
@@ -208,6 +230,8 @@ function render(ev){
     pl.appendChild(sp);
   });
 
+  renderCheckins(ev);
+
   const ab = $('all-body'); ab.innerHTML = '';
   if(!rows.length) emptyRow(ab, 11, '還沒有人回覆。');
   rows.forEach(r => {
@@ -225,6 +249,63 @@ function render(ev){
     cell(tr, fmtTime(r.updated_at), 'muted');
     ab.appendChild(tr);
   });
+}
+
+// ── 現場報到 ─────────────────────────────────────
+// 理事：理事長、副理事長、常務理事、理事（不含候補、榮譽）；監事：常務監事、監事（不含候補）
+const isDirector = role => /理事/.test(role || '') && !/候補|榮譽/.test(role || '');
+const isSupervisor = role => /監事/.test(role || '') && !/候補/.test(role || '');
+
+function renderCheckins(ev){
+  $('ck-panel').classList.toggle('hide', !ckKey);
+  if(!ckKey) return;
+  $('ck-qr').href = `checkin-qr.html?e=${encodeURIComponent(ev.code)}`;
+  const done = new Set(checkins.filter(c => c.kind === 'roster').map(c => c.name));
+  const count = test => `${roster.filter(r => test(r.role) && done.has(r.name)).length}／${roster.filter(r => test(r.role)).length}`;
+  const guests = checkins.filter(c => c.kind === 'guest').length;
+  $('ck-title').textContent = `現場報到（${fmtTime(ckKey.valid_from)} ～ ${fmtTime(ckKey.valid_until)}）`;
+  $('ck-sum').innerHTML = '';
+  $('ck-sum').append(document.createTextNode(`名單已報到 ${done.size}／${roster.length}`));
+  const detail = document.createElement('span');
+  detail.textContent = `理事 ${count(isDirector)}｜監事 ${count(isSupervisor)}｜來賓 ${guests} 位`;
+  $('ck-sum').appendChild(detail);
+
+  const pl = $('ck-pending'); pl.innerHTML = '';
+  const notYet = roster.filter(r => !done.has(r.name));
+  if(!notYet.length){ const d = document.createElement('div'); d.className = 'muted'; d.textContent = '名單上的人都報到了。'; pl.appendChild(d); }
+  notYet.forEach(p => {
+    const sp = document.createElement('span'); sp.textContent = p.name;
+    const sm = document.createElement('small'); sm.textContent = `${p.role || ''} 未報到`; sp.appendChild(sm);
+    pl.appendChild(sp);
+  });
+
+  const roleOf = name => (roster.find(r => r.name === name) || {}).role || '';
+  const tb = $('ck-body'); tb.innerHTML = '';
+  if(!checkins.length) emptyRow(tb, 6, '還沒有人報到。');
+  checkins.forEach(c => {
+    const tr = document.createElement('tr');
+    cell(tr, fmtTime(c.checked_in_at), 'muted');
+    cell(tr, c.name);
+    cell(tr, c.kind === 'guest' ? (c.org || '來賓') : roleOf(c.name));
+    cell(tr, c.kind === 'guest' ? pill('來賓', 'hsr') : (c.verified ? pill('已驗證', 'ok') : pill('未驗證', 'warn')));
+    cell(tr, c.line_display_name || '');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ck-undo'; b.textContent = '取消報到';
+    b.onclick = () => undoCheckin(c);
+    cell(tr, b);
+    tb.appendChild(tr);
+  });
+}
+
+async function undoCheckin(c){
+  if(!confirm(`確定取消「${c.name}」的報到？取消後對方可以重新掃 QR Code 報到。`)) return;
+  try{
+    const r = await fetch(`${SB_URL}/rest/v1/tada_event_checkins?id=eq.${c.id}`, {
+      method:'DELETE', headers: Object.assign({ Prefer:'return=representation' }, H),
+    });
+    if(!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
+    if(!(await r.json()).length) throw new Error('沒有刪到資料（可能沒有權限，或已經取消過）。');
+  }catch(e){ showErr('取消報到失敗：' + e.message); return; }
+  loadResponses();
 }
 
 // Excel 開啟時：前面加 BOM 才不會亂碼；手機號碼包成 ="09…" 保留開頭的 0；
@@ -257,6 +338,8 @@ TadaAuth.gate({ need:'staff', title:'出席調查統計' }).then(async () => {
   $('app').style.display = 'block';
   try{ await loadEvents(); await loadResponses(); }
   catch(e){ showErr('讀取失敗：' + e.message); }
+  // 現場報到時，每 30 秒自動更新
+  setInterval(() => { if(!document.hidden && ckKey) loadResponses(); }, 30000);
 });
 </script>
 </body>

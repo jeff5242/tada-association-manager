@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>報到 QR Code｜TADA</title>
+<meta name="robots" content="noindex">
+<script src="/assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);}
+#app{display:none;}
+.tools{max-width:210mm;margin:16px auto 0;padding:0 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.tools select,.tools button{font-family:inherit;font-size:14px;padding:9px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;}
+.tools button.primary{background:var(--green-deep);color:#fff;border-color:var(--green-deep);font-weight:700;cursor:pointer;}
+.tools .note{font-size:12px;color:var(--red);line-height:1.6;flex-basis:100%;}
+.err{max-width:210mm;margin:16px auto;padding:12px 16px;color:var(--red);}
+.sheet{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:22mm 20mm;display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.08);}
+.org{font-size:15px;letter-spacing:.2em;color:var(--gold);font-weight:700;}
+.ev{font-family:'Noto Serif TC',serif;font-size:30px;font-weight:900;color:var(--green-deep);margin-top:10px;line-height:1.4;text-wrap:balance;}
+.big{font-family:'Noto Serif TC',serif;font-size:56px;font-weight:900;color:var(--green-deep);margin-top:14mm;letter-spacing:.3em;padding-left:.3em;}
+#qr{margin-top:10mm;padding:6mm;border:2px solid var(--green-deep);border-radius:6mm;}
+#qr img,#qr canvas{display:block;width:110mm;height:110mm;}
+.steps{margin-top:12mm;font-size:21px;line-height:1.9;color:var(--ink);text-align:left;}
+.steps b{color:var(--green-deep);}
+.when{margin-top:8mm;font-size:15px;color:var(--green-light);}
+@page{size:A4;margin:0;}
+@media print{
+  body{background:#fff;}
+  .tools,.err{display:none !important;}
+  .sheet{margin:0;box-shadow:none;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="tools">
+    <select id="ev-select" aria-label="選擇活動"></select>
+    <button type="button" class="primary" onclick="window.print()">列印</button>
+    <div class="note">這張 QR Code 只能張貼在會場，不要傳到 LINE 群組或對外公開：拿到 QR Code 的人在報到時段內都能報到。</div>
+  </div>
+  <div class="err" id="err-box"></div>
+  <div class="sheet">
+    <div class="org">台灣科技農企業發展協會</div>
+    <div class="ev" id="ev-title"></div>
+    <div class="big">現場報到</div>
+    <div id="qr"></div>
+    <div class="steps">
+      <div>1. 用手機<b>相機</b>或 <b>LINE</b> 掃描上方 QR Code</div>
+      <div>2. 確認姓名後，按「<b>報到</b>」</div>
+    </div>
+    <div class="when" id="when"></div>
+  </div>
+</div>
+
+<script>
+const LIFF_ID = (window.TADA_LIFF_IDS || {}).survey;
+const $ = id => document.getElementById(id);
+const fmt = t => new Date(t).toLocaleString('zh-TW', { timeZone:'Asia/Taipei', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+let keys = [], titles = {};
+
+async function getJson(path){
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, { headers: TadaAuth.headers() });
+  if(!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()));
+  return r.json();
+}
+
+function render(){
+  const k = keys.find(x => x.event_code === $('ev-select').value);
+  if(!k) return;
+  $('ev-title').textContent = titles[k.event_code] || k.event_code;
+  $('when').textContent = `報到時間：${fmt(k.valid_from)} ～ ${fmt(k.valid_until)}`;
+  const url = `https://liff.line.me/${LIFF_ID}?e=${encodeURIComponent(k.event_code)}&k=${encodeURIComponent(k.token)}`;
+  $('qr').innerHTML = '';
+  new QRCode($('qr'), { text: url, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M });
+}
+
+TadaAuth.gate({ need:'staff', title:'報到 QR Code' }).then(async () => {
+  $('app').style.display = 'block';
+  try{
+    const [k, ev] = await Promise.all([
+      getJson('tada_event_checkin_keys?select=event_code,token,valid_from,valid_until&order=valid_from.desc'),
+      getJson('tada_event_surveys?select=code,title'),
+    ]);
+    keys = k;
+    ev.forEach(e => { titles[e.code] = e.title; });
+    if(!keys.length){ $('err-box').textContent = '還沒有任何活動設定報到碼。'; return; }
+    keys.forEach(x => $('ev-select').add(new Option(titles[x.event_code] || x.event_code, x.event_code)));
+    const want = new URLSearchParams(location.search).get('e');
+    if(want && keys.some(x => x.event_code === want)) $('ev-select').value = want;
+    $('ev-select').onchange = render;
+    render();
+  }catch(e){ $('err-box').textContent = '讀取失敗：' + e.message; }
+});
+</script>
+</body>
+</html>

@@ -740,8 +740,22 @@ function fillFromResponse(r){
 }
 
 /* ── 初始化 ─────────────────────────────────────── */
+// 會場報到 QR Code 也走這個 LIFF（端點只有 /survey/）：帶報到碼 k 時轉到報到頁
+function checkinKeyFromUrl(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('k')) return q.get('k');
+  const ls = q.get('liff.state');
+  if(ls){ try{ return new URLSearchParams(decodeURIComponent(ls).replace(/^[^?]*\?/, '')).get('k') || ''; }catch(e){} }
+  return '';
+}
+
 async function init(){
   const code = eventCodeFromUrl();
+  const checkinKey = checkinKeyFromUrl();
+  if(checkinKey){
+    location.replace(`checkin.html?e=${encodeURIComponent(code)}&k=${encodeURIComponent(checkinKey)}`);
+    return;
+  }
   const profile = await initLine(code);
   if(profile && profile.userId){
     state.responderId = profile.userId;
