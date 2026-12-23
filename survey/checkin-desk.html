@@ -8,6 +8,7 @@
 <script src="/assets/liff-common.js"></script>
 <script src="/assets/tada-auth.js"></script>
 <script src="/survey/checkin-common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -51,6 +52,24 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 .empty{color:var(--green-light);font-size:14px;padding:8px 0;}
 .hide{display:none !important;}
 @media (prefers-reduced-motion: reduce){.tile{transition:none;}}
+.layout{display:grid;grid-template-columns:1fr;gap:20px;}
+@media (min-width: 960px){.layout{grid-template-columns:1fr 260px;align-items:start;}.qr-card{position:sticky;top:120px;}}
+@media (max-width: 959px){.qr-card{order:-1;}}
+.qr-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;gap:16px;align-items:center;margin-top:16px;}
+@media (min-width: 960px){.qr-card{flex-direction:column;text-align:center;}}
+.qr-card .qr{width:200px;height:200px;flex:none;display:flex;align-items:center;justify-content:center;}
+.qr-card .qr img,.qr-card .qr canvas{width:200px !important;height:200px !important;}
+.qr-card .t{font-size:16px;font-weight:700;color:var(--green-deep);}
+.qr-card .d{font-size:13px;color:var(--green-light);margin-top:4px;line-height:1.6;}
+.qr-card button{margin-top:10px;padding:10px 16px;font-size:15px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--green-deep);color:var(--gold-light);cursor:pointer;}
+#qr-full{position:fixed;inset:0;z-index:10;background:var(--green-deep);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:24px;text-align:center;}
+#qr-full.on{display:flex;}
+#qr-full h2{font-family:'Noto Serif TC',serif;font-size:clamp(24px,4vw,44px);color:var(--gold-light);margin:0;letter-spacing:.04em;}
+#qr-full .big{background:#fff;padding:22px;border-radius:18px;line-height:0;}
+#qr-full .hint{font-size:clamp(18px,2.6vw,28px);font-weight:700;}
+#qr-full .count{font-size:clamp(15px,2vw,20px);color:#cfe0d1;}
+#qr-full .latest{font-size:clamp(15px,2vw,20px);color:var(--gold-light);min-height:1.5em;}
+#qr-full .exit{position:absolute;top:14px;right:16px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#cfe0d1;border-radius:8px;padding:8px 14px;font-size:14px;font-family:inherit;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -69,6 +88,8 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
   </div>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
 
+  <div class="layout">
+  <div>
   <div id="groups"></div>
 
   <h2>來賓報到<small>名單上沒有的人</small></h2>
@@ -78,6 +99,25 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
     <button type="button" id="g-btn" onclick="checkinGuest()">來賓報到</button>
   </div>
   <div class="grid" id="guests" style="margin-top:10px"></div>
+  </div>
+  <aside class="qr-card" id="qr-card" aria-label="報到 QR Code">
+    <div class="qr" id="qr-small"></div>
+    <div>
+      <div class="t">掃這裡也能報到</div>
+      <div class="d" id="qr-note">與會者用手機相機或 LINE 掃描，就會自己報到。</div>
+      <button type="button" id="qr-full-btn" onclick="showFullQr(true)">只顯示 QR Code</button>
+    </div>
+  </aside>
+  </div>
+</div>
+
+<div id="qr-full" role="dialog" aria-label="報到 QR Code">
+  <button type="button" class="exit" onclick="showFullQr(false)">回到點名</button>
+  <h2 id="qf-title">現場報到</h2>
+  <div class="big" id="qr-big"></div>
+  <div class="hint">請用手機相機或 LINE 掃描，完成報到</div>
+  <div class="count" id="qf-count"></div>
+  <div class="latest" id="qf-latest"></div>
 </div>
 
 <script>
@@ -88,6 +128,48 @@ const code = new URLSearchParams(location.search).get('e') || '';
 let roster = [];
 let checkins = [];
 let busy = new Set();
+let qrUrl = '';
+const LIFF_ID = (window.TADA_LIFF_IDS || {}).survey;
+const QR_FULL_RATIO = 0.6;
+
+function drawQr(el, size){
+  el.innerHTML = '';
+  if(!qrUrl || !window.QRCode) return;
+  new QRCode(el, { text: qrUrl, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+}
+
+function showFullQr(on){
+  $('qr-full').classList.toggle('on', on);
+  if(on){
+    drawQr($('qr-big'), Math.floor(Math.min(innerWidth, innerHeight) * QR_FULL_RATIO));
+    renderFullInfo();
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if(req && !document.fullscreenElement && !document.webkitFullscreenElement){ try{ const p = req.call(el); if(p && p.catch) p.catch(() => {}); }catch(e){} }
+  }else{
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if(ex && (document.fullscreenElement || document.webkitFullscreenElement)){ try{ const p = ex.call(document); if(p && p.catch) p.catch(() => {}); }catch(e){} }
+  }
+}
+
+function renderFullInfo(){
+  $('qf-count').textContent = `已報到 ${checkins.length} 人`;
+  const names = checkins.slice(0, 3).map(c => c.name);
+  $('qf-latest').textContent = names.length ? `剛剛報到：${names.join('、')}` : '';
+}
+
+async function loadQr(){
+  try{
+    const k = await api(`tada_event_checkin_keys?event_code=eq.${encodeURIComponent(code)}&select=token,valid_from,valid_until`);
+    if(!k.length || !LIFF_ID){
+      $('qr-note').textContent = '這場活動還沒有報到 QR Code，只能用點名報到。';
+      $('qr-full-btn').classList.add('hide');
+      return;
+    }
+    qrUrl = `https://liff.line.me/${LIFF_ID}?e=${encodeURIComponent(code)}&k=${encodeURIComponent(k[0].token)}`;
+    drawQr($('qr-small'), 200);
+    $('qr-note').textContent = `與會者用手機相機或 LINE 掃描，就會自己報到。掃描報到時段：${C.fmtTime(k[0].valid_from)} ～ ${C.fmtTime(k[0].valid_until)}`;
+  }catch(e){ $('qr-note').textContent = '讀取 QR Code 失敗：' + e.message; $('qr-full-btn').classList.add('hide'); }
+}
 
 async function api(path, opts){
   const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, Object.assign({ headers: TadaAuth.headers() }, opts || {}));
@@ -194,6 +276,7 @@ async function refresh(){
   try{
     checkins = await api(`tada_event_checkins?event_code=eq.${encodeURIComponent(code)}&select=id,name,kind,org,method,checked_in_at&order=checked_in_at.desc`);
     render();
+    renderFullInfo();
   }catch(e){ say('更新失敗：' + e.message, 'err'); }
 }
 
@@ -212,10 +295,11 @@ TadaAuth.gate({ need:'staff', title:'報到台' }).then(async () => {
     $('ev-title').textContent = `${ev[0].title}｜報到台`;
     $('ev-meta').textContent = [ev[0].date_text, ev[0].venue, '點名字報到，再點一次可取消'].filter(Boolean).join('｜');
     roster = r;
+    $('qf-title').textContent = ev[0].title;
   }catch(e){ say('讀取活動失敗：' + e.message, 'err'); return; }
   $('q').addEventListener('input', render);
   $('g-name').addEventListener('keydown', e => { if(e.key === 'Enter') checkinGuest(); });
-  await refresh();
+  await Promise.all([refresh(), loadQr()]);
   setInterval(() => { if(!document.hidden) refresh(); }, REFRESH_MS);
 });
 </script>

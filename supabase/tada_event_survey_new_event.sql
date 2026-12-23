@@ -57,5 +57,4 @@ INSERT INTO tada_event_survey_roster (event_code, name, role, sort) VALUES
   ('board-6-2', '方乃正', '副秘書長', 20),
   -- 列席（2026-12-23 秘書長提供；正式理監事以外都算列席，含候補、秘書長、副秘書長）
   ('board-6-2', '王世昌', '列席',     21),
-  ('board-6-2', '蘇揚',   '列席',     22),
   ('board-6-2', '陳冠臻', '列席',     23);
