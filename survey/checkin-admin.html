@@ -161,7 +161,7 @@ function renderList(){
 
     const links = document.createElement('div'); links.className = 'links';
     const q = encodeURIComponent(e.code);
-    links.append(link('報到 QR Code', `checkin-qr.html?e=${q}`), link('現場統計（投影用）', `checkin-live.html?e=${q}`), link('報到名單', `results.html?e=${q}`));
+    links.append(link('報到 QR Code', `checkin-qr.html?e=${q}`), link('報到台（iPad）', `checkin-desk.html?e=${q}`), link('現場統計（投影用）', `checkin-live.html?e=${q}`), link('報到名單', `results.html?e=${q}`));
     const csv = document.createElement('button'); csv.type = 'button'; csv.textContent = '下載報到名單 CSV'; csv.onclick = () => downloadCsv(e);
     links.appendChild(csv);
     if(isAdmin){
@@ -202,9 +202,10 @@ async function downloadCsv(e){
     ]);
     const roleOf = n => (roster.find(r => r.name === n) || {}).role || '';
     const kindOf = r => r.kind === 'guest' ? '來賓' : (C.isFormal(roleOf(r.name)) ? '出席' : '列席');
-    const lines = [['報到時間','姓名','類別','職稱／單位','身分確認','報到的 LINE 暱稱'].map(csvCell).join(',')];
+    const lines = [['報到時間','姓名','類別','職稱／單位','身分確認','報到方式'].map(csvCell).join(',')];
     rows.forEach(r => lines.push([C.fmtTime(r.checked_in_at), r.name, kindOf(r), r.kind === 'guest' ? (r.org || '') : roleOf(r.name),
-      r.kind === 'guest' ? '' : (r.verified ? '已驗證' : '未驗證'), r.line_display_name || ''].map(csvCell).join(',')));
+      r.kind === 'guest' ? '' : (r.verified ? '已驗證' : '未驗證'),
+      r.method === 'desk' ? '報到台' : `LINE${r.line_display_name ? '：' + r.line_display_name : ''}`].map(csvCell).join(',')));
     const done = new Set(rows.filter(r => r.kind === 'roster').map(r => r.name));
     roster.filter(p => !done.has(p.name)).forEach(p => lines.push(['', p.name, C.isFormal(p.role) ? '出席' : '列席', p.role, '未報到', ''].map(csvCell).join(',')));
     const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });

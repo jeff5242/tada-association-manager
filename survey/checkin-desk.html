@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>報到台｜TADA</title>
+<meta name="robots" content="noindex">
+<script src="/assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<script src="/survey/checkin-common.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--gold:#b8913a;--gold-light:#d4a853;--green-deep:#1e3320;--green-mid:#2d5235;--green-light:#5a8a60;--cream:#f8f4ea;--line:#e5ddc8;--red:#c0392b;--done:#2f7a45;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--cream);color:var(--ink);-webkit-tap-highlight-color:transparent;}
+#app{display:none;max-width:1180px;margin:0 auto;padding:18px 20px 60px;}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;position:sticky;top:0;background:var(--cream);padding:6px 0 12px;z-index:2;border-bottom:1px solid var(--line);}
+h1{font-family:'Noto Serif TC',serif;font-size:24px;font-weight:900;color:var(--green-deep);line-height:1.3;}
+.meta{font-size:13px;color:var(--green-light);margin-top:4px;}
+.sum{display:flex;gap:8px;flex-wrap:wrap;}
+.chip{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;text-align:center;min-width:88px;}
+.chip .k{font-size:12px;color:var(--green-light);}
+.chip .v{font-size:22px;font-weight:700;color:var(--green-deep);font-variant-numeric:tabular-nums;}
+.chip .v small{font-size:13px;color:var(--green-light);font-weight:500;}
+.bar{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;align-items:center;}
+.bar input{flex:1;min-width:200px;padding:12px 14px;font-size:17px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;outline:none;background:#fff;}
+.bar input:focus{border-color:var(--gold);}
+.msg{min-height:22px;margin-top:10px;font-size:15px;font-weight:700;}
+.msg.ok{color:var(--done);}
+.msg.err{color:var(--red);}
+h2{font-size:15px;color:var(--green-deep);margin:22px 0 10px;letter-spacing:.06em;}
+h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;}
+.tile{position:relative;text-align:left;background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px 14px 12px;min-height:84px;font-family:inherit;cursor:pointer;color:var(--ink);transition:transform .08s;}
+.tile:active{transform:scale(.97);}
+.tile .n{font-size:22px;font-weight:700;color:var(--green-deep);}
+.tile .r{font-size:13px;color:var(--green-light);margin-top:4px;}
+.tile .s{font-size:12px;margin-top:6px;color:#9a917c;}
+.tile.done{background:var(--done);border-color:var(--done);}
+.tile.done .n,.tile.done .r{color:#fff;}
+.tile.done .s{color:#d6ecd9;font-weight:700;}
+.tile.done::after{content:'✓';position:absolute;top:10px;right:12px;font-size:22px;color:#fff;font-weight:700;}
+.tile:disabled{opacity:.6;}
+.tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+.guest-form{display:flex;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;}
+.guest-form input{flex:1;min-width:160px;padding:12px;font-size:16px;border:1.5px solid var(--line);border-radius:8px;font-family:inherit;outline:none;}
+.guest-form input:focus{border-color:var(--gold);}
+.guest-form button{padding:12px 22px;font-size:16px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--green-deep);color:var(--gold-light);cursor:pointer;}
+.links{font-size:13px;}
+.links a{color:var(--green-mid);font-weight:700;text-decoration:none;margin-left:12px;}
+.empty{color:var(--green-light);font-size:14px;padding:8px 0;}
+.hide{display:none !important;}
+@media (prefers-reduced-motion: reduce){.tile{transition:none;}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1 id="ev-title">報到台</h1>
+      <div class="meta" id="ev-meta"></div>
+    </div>
+    <div class="sum" id="sum"></div>
+  </header>
+
+  <div class="bar">
+    <input type="search" id="q" placeholder="搜尋姓名或職稱" autocomplete="off" aria-label="搜尋姓名或職稱">
+    <span class="links"><a id="lk-live" href="#" target="_blank" rel="noopener">現場統計 ↗</a><a id="lk-list" href="#" target="_blank" rel="noopener">報到名單 ↗</a></span>
+  </div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+  <div id="groups"></div>
+
+  <h2>來賓報到<small>名單上沒有的人</small></h2>
+  <div class="guest-form">
+    <input id="g-name" maxlength="40" placeholder="姓名" aria-label="來賓姓名">
+    <input id="g-org" maxlength="60" placeholder="單位與職稱（選填）" aria-label="來賓單位與職稱">
+    <button type="button" id="g-btn" onclick="checkinGuest()">來賓報到</button>
+  </div>
+  <div class="grid" id="guests" style="margin-top:10px"></div>
+</div>
+
+<script>
+const REFRESH_MS = 10000;
+const $ = id => document.getElementById(id);
+const C = window.TadaCheckin;
+const code = new URLSearchParams(location.search).get('e') || '';
+let roster = [];
+let checkins = [];
+let busy = new Set();
+
+async function api(path, opts){
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, Object.assign({ headers: TadaAuth.headers() }, opts || {}));
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : null;
+  if(!r.ok) throw new Error((data && data.message) || ('HTTP ' + r.status));
+  return data;
+}
+const rpc = (fn, body) => api(`rpc/${fn}`, { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, TadaAuth.headers()), body: JSON.stringify(body) });
+
+function say(text, kind){ $('msg').textContent = text; $('msg').className = 'msg ' + (kind || ''); }
+
+function chip(label, val, total){
+  const d = document.createElement('div'); d.className = 'chip';
+  const k = document.createElement('div'); k.className = 'k'; k.textContent = label;
+  const v = document.createElement('div'); v.className = 'v'; v.append(document.createTextNode(val));
+  if(total != null){ const s = document.createElement('small'); s.textContent = `／${total}`; v.appendChild(s); }
+  d.append(k, v); return d;
+}
+
+function tile(name, sub, rec, onClick){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'tile' + (rec ? ' done' : '');
+  const n = document.createElement('div'); n.className = 'n'; n.textContent = name;
+  const r = document.createElement('div'); r.className = 'r'; r.textContent = sub || '';
+  const s = document.createElement('div'); s.className = 's';
+  s.textContent = rec ? `${C.fmtClock(rec.checked_in_at)} ${rec.method === 'desk' ? '報到台' : 'LINE'}` : '點一下報到';
+  b.append(n, r, s);
+  b.disabled = busy.has(name);
+  b.onclick = onClick;
+  return b;
+}
+
+function render(){
+  const byName = new Map(checkins.map(c => [c.name, c]));
+  const sum = C.summarize(roster, checkins);
+  const box = $('sum'); box.innerHTML = '';
+  box.appendChild(chip('已報到', sum.total));
+  if(sum.directors.total) box.appendChild(chip('理事', sum.directors.in, sum.directors.total));
+  if(sum.supervisors.total) box.appendChild(chip('監事', sum.supervisors.in, sum.supervisors.total));
+  if(sum.observers.total) box.appendChild(chip('列席', sum.observers.in, sum.observers.total));
+  box.appendChild(chip('來賓', sum.guests));
+
+  const q = $('q').value.trim();
+  const match = r => !q || r.name.includes(q) || (r.role || '').includes(q);
+  const groups = $('groups'); groups.innerHTML = '';
+  const sections = [
+    ['出席：理事、監事', roster.filter(r => C.isFormal(r.role))],
+    [roster.some(r => C.isFormal(r.role)) ? '列席' : '名單', roster.filter(r => !C.isFormal(r.role))],
+  ];
+  sections.forEach(([title, list]) => {
+    if(!list.length) return;
+    const shown = list.filter(match);
+    const h = document.createElement('h2'); h.textContent = title;
+    const sm = document.createElement('small'); sm.textContent = `${list.filter(r => byName.has(r.name)).length}／${list.length} 已報到`; h.appendChild(sm);
+    const g = document.createElement('div'); g.className = 'grid';
+    if(!shown.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '沒有符合的名字。'; g.appendChild(e); }
+    shown.forEach(r => g.appendChild(tile(r.name, r.role, byName.get(r.name), () => onTile(r.name, byName.get(r.name)))));
+    groups.append(h, g);
+  });
+
+  const gl = $('guests'); gl.innerHTML = '';
+  checkins.filter(c => c.kind === 'guest' && match({ name: c.name, role: c.org })).forEach(c =>
+    gl.appendChild(tile(c.name, c.org || '來賓', c, () => onTile(c.name, c))));
+}
+
+async function onTile(name, rec){
+  if(rec){ await undo(rec); return; }
+  busy.add(name); render();
+  try{
+    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: false, p_org: null });
+    say(res.already ? `${name} 已經報到過了（${C.fmtClock(res.checked_in_at)}）` : `✓ ${name} 報到完成`, 'ok');
+  }catch(e){ say(e.message, 'err'); }
+  busy.delete(name);
+  await refresh();
+}
+
+async function undo(rec){
+  if(!confirm(`取消「${rec.name}」的報到？`)) return;
+  try{
+    const r = await fetch(`${window.TADA_SB_URL}/rest/v1/tada_event_checkins?id=eq.${rec.id}`, {
+      method:'DELETE', headers: Object.assign({ Prefer:'return=representation' }, TadaAuth.headers()),
+    });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!(await r.json()).length) throw new Error('沒有刪到資料，可能已經取消過。');
+    say(`已取消 ${rec.name} 的報到`, '');
+  }catch(e){ say('取消失敗：' + e.message, 'err'); }
+  await refresh();
+}
+
+async function checkinGuest(){
+  const name = $('g-name').value.trim();
+  if(!name){ say('請輸入來賓姓名。', 'err'); $('g-name').focus(); return; }
+  $('g-btn').disabled = true;
+  try{
+    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: true, p_org: $('g-org').value.trim() });
+    say(res.already ? `${name} 已經報到過了` : `✓ 來賓 ${name} 報到完成`, 'ok');
+    $('g-name').value = ''; $('g-org').value = '';
+  }catch(e){ say(e.message, 'err'); }
+  $('g-btn').disabled = false;
+  await refresh();
+}
+
+async function refresh(){
+  try{
+    checkins = await api(`tada_event_checkins?event_code=eq.${encodeURIComponent(code)}&select=id,name,kind,org,method,checked_in_at&order=checked_in_at.desc`);
+    render();
+  }catch(e){ say('更新失敗：' + e.message, 'err'); }
+}
+
+TadaAuth.gate({ need:'staff', title:'報到台' }).then(async () => {
+  $('app').style.display = 'block';
+  if(!code){ say('網址缺少活動代碼（?e=…），請從「活動報到管理」開啟。', 'err'); return; }
+  $('lk-live').href = `checkin-live.html?e=${encodeURIComponent(code)}`;
+  $('lk-list').href = `results.html?e=${encodeURIComponent(code)}`;
+  try{
+    const [ev, r] = await Promise.all([
+      api(`tada_event_surveys?code=eq.${encodeURIComponent(code)}&select=title,date_text,venue`),
+      api(`tada_event_survey_roster?event_code=eq.${encodeURIComponent(code)}&select=name,role,sort&order=sort`),
+    ]);
+    if(!ev.length){ say('找不到這場活動。', 'err'); return; }
+    document.title = `${ev[0].title}｜報到台`;
+    $('ev-title').textContent = `${ev[0].title}｜報到台`;
+    $('ev-meta').textContent = [ev[0].date_text, ev[0].venue, '點名字報到，再點一次可取消'].filter(Boolean).join('｜');
+    roster = r;
+  }catch(e){ say('讀取活動失敗：' + e.message, 'err'); return; }
+  $('q').addEventListener('input', render);
+  $('g-name').addEventListener('keydown', e => { if(e.key === 'Enter') checkinGuest(); });
+  await refresh();
+  setInterval(() => { if(!document.hidden) refresh(); }, REFRESH_MS);
+});
+</script>
+</body>
+</html>

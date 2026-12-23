@@ -51,6 +51,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
 .pending{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;}
 .pending span{font-size:13px;padding:5px 12px;border-radius:99px;background:var(--cream);border:1px solid var(--line);}
 .pending span small{color:var(--green-light);margin-left:4px;}
+.pending .companions{flex-basis:100%;font-size:13px;margin-top:4px;}
 .pill.ok{background:rgba(45,82,53,.12);color:var(--green-mid);margin-left:6px;}
 .pill.warn{background:rgba(184,145,58,.16);color:#7a5c14;margin-left:6px;}
 .pill.proxy{background:rgba(41,98,160,.12);color:#2a5d8f;margin-left:6px;}
@@ -82,11 +83,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
   </div>
 
   <div class="panel hide" id="ck-panel">
-    <h2 class="ck-head"><span id="ck-title">現場報到</span><span><a id="ck-live" href="checkin-live.html" target="_blank" rel="noopener">現場統計大螢幕 ↗</a>　<a id="ck-qr" href="checkin-qr.html" target="_blank" rel="noopener">報到 QR Code ↗</a></span></h2>
+    <h2 class="ck-head"><span id="ck-title">現場報到</span><span><a id="ck-desk" href="checkin-desk.html" target="_blank" rel="noopener">報到台 ↗</a>　<a id="ck-live" href="checkin-live.html" target="_blank" rel="noopener">現場統計大螢幕 ↗</a>　<a id="ck-qr" href="checkin-qr.html" target="_blank" rel="noopener">報到 QR Code ↗</a></span></h2>
     <div class="ck-sum" id="ck-sum"></div>
     <div class="pending" id="ck-pending"></div>
     <div class="scroll"><table>
-      <thead><tr><th>報到時間</th><th>姓名</th><th>職稱／單位</th><th>身分確認</th><th>報到的 LINE 暱稱</th><th></th></tr></thead>
+      <thead><tr><th>報到時間</th><th>姓名</th><th>職稱／單位</th><th>身分確認</th><th>報到方式</th><th></th></tr></thead>
       <tbody id="ck-body"></tbody>
     </table></div>
   </div>
@@ -195,6 +196,16 @@ function byArrival(a, b){
   return (arrivalMinutes(a.hsr_arrival) - arrivalMinutes(b.hsr_arrival)) || a.hsr_arrival.localeCompare(b.hsr_arrival, 'zh-TW');
 }
 
+// 出席人員姓名以名單姓名開頭（「王世昌副總」→ 王世昌），且不是回覆人自己 → 隨同出席
+function companionsOf(going){
+  const found = new Map();
+  going.forEach(r => (r.attendee_names || []).forEach(n => {
+    const hit = roster.find(p => p.name !== r.roster_name && String(n).replace(/\s/g, '').startsWith(p.name));
+    if(hit && !found.has(hit.name)) found.set(hit.name, r.roster_name || r.contact_name);
+  }));
+  return found;
+}
+
 function render(ev){
   const going = rows.filter(r => r.attending);
   const pickups = going.filter(r => r.hsr_pickup).sort(byArrival);
@@ -216,8 +227,10 @@ function render(ev){
     hb.appendChild(tr);
   });
 
-  // 名單：誰還沒回
+  // 名單：誰還沒回。被別人列為隨行出席的名單人員（例「王世昌副總」）也算已回覆
   const replied = new Set(rows.map(r => r.roster_name).filter(Boolean));
+  const companions = companionsOf(going);
+  companions.forEach((by, name) => replied.add(name));
   const pending = roster.filter(p => !replied.has(p.name));
   $('s-roster-box').classList.toggle('hide', !roster.length);
   $('s-roster').textContent = `${roster.length - pending.length}／${roster.length}`;
@@ -230,6 +243,11 @@ function render(ev){
     if(p.role){ const sm = document.createElement('small'); sm.textContent = p.role; sp.appendChild(sm); }
     pl.appendChild(sp);
   });
+  if(companions.size){
+    const d = document.createElement('div'); d.className = 'muted companions';
+    d.textContent = '隨同出席（已算已回覆）：' + [...companions].map(([name, by]) => `${name}（隨${by}）`).join('、');
+    pl.appendChild(d);
+  }
 
   renderCheckins(ev);
 
@@ -258,6 +276,7 @@ function renderCheckins(ev){
   if(!ckKey) return;
   $('ck-qr').href = `checkin-qr.html?e=${encodeURIComponent(ev.code)}`;
   $('ck-live').href = `checkin-live.html?e=${encodeURIComponent(ev.code)}`;
+  $('ck-desk').href = `checkin-desk.html?e=${encodeURIComponent(ev.code)}`;
   const sum = TadaCheckin.summarize(roster, checkins);
   const done = sum.done;
   const frac = g => `${g.in}／${g.total}`;
@@ -291,7 +310,7 @@ function renderCheckins(ev){
     cell(tr, c.name);
     cell(tr, c.kind === 'guest' ? (c.org || '來賓') : roleOf(c.name));
     cell(tr, c.kind === 'guest' ? pill('來賓', 'hsr') : (c.verified ? pill('已驗證', 'ok') : pill('未驗證', 'warn')));
-    cell(tr, c.line_display_name || '');
+    cell(tr, c.method === 'desk' ? '報到台' : `LINE${c.line_display_name ? '：' + c.line_display_name : ''}`);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ck-undo'; b.textContent = '取消報到';
     b.onclick = () => undoCheckin(c);
     cell(tr, b);
