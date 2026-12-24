@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>內部預覽｜TADA</title>
+<style>body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:#f8f4ea;color:#1a3320;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box;text-align:center;line-height:1.8}input{font-size:16px;padding:10px 12px;border:1px solid #7aab87;border-radius:4px;width:min(300px,80vw);box-sizing:border-box}button{font-size:16px;padding:10px 20px;border:0;border-radius:4px;background:#1a3320;color:#fff;margin-top:10px}</style>
+</head><body>
+<main><p id="msg">預覽內容載入中…</p>
+<form id="f" hidden><label for="k">預覽碼</label><br><input id="k" autocomplete="off" autocapitalize="off" spellcheck="false"><br><button>開啟預覽</button></form></main>
+<script>
+// 內容已加密。預覽碼放在網址 # 後面，瀏覽器不會把它送到伺服器。
+const $=i=>document.getElementById(i);
+function ask(t){$('msg').textContent=t;$('f').hidden=false}
+async function open_(code){
+  let buf;
+  try{const r=await fetch('page.bin',{cache:'no-cache'});if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer())}
+  catch(e){return ask('網路連線有問題，請重新整理頁面。')}
+  try{
+    const raw=Uint8Array.from(atob(code.trim().replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+    const out=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
+    const html=new TextDecoder().decode(out);
+    document.open();document.write(html);document.close();
+  }catch(e){ask('預覽碼不正確。請使用完整的分享網址，或重新輸入預覽碼。')}
+}
+$('f').onsubmit=e=>{e.preventDefault();open_($('k').value)};
+const h=location.hash.slice(1);
+h?open_(h):ask('這是內部預覽頁。請使用完整的分享網址，或輸入預覽碼。');
+</script>
+</body></html>
