@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS tada_event_checkins (
   UNIQUE (event_code, name),
   UNIQUE (event_code, responder_id)
 );
+-- 合作意向（選填）：勾選時記錄條款版本與時間；不勾為 NULL。取消報到時一併消失
+ALTER TABLE tada_event_checkins
+  ADD COLUMN IF NOT EXISTS partner_intent_version TEXT CHECK (char_length(partner_intent_version) <= 40),
+  ADD COLUMN IF NOT EXISTS partner_intent_at      TIMESTAMPTZ;
 ALTER TABLE tada_event_checkins ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS event_checkins_staff_read ON tada_event_checkins;
 CREATE POLICY event_checkins_staff_read ON tada_event_checkins
@@ -114,6 +118,13 @@ BEGIN
 END $$;
 
 -- 報到
+-- 合作意向條款的現行版本；改條款文字（survey/checkin-notices.js）時要一起改這裡
+CREATE OR REPLACE FUNCTION tada_partner_intent_version(p_agree TEXT)
+RETURNS TEXT LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE WHEN lower(coalesce(p_agree, '')) IN ('true', 't', '1') THEN 'milk-intent-v1' END
+$$;
+REVOKE ALL ON FUNCTION tada_partner_intent_version(TEXT) FROM PUBLIC, anon, authenticated;
+
 CREATE OR REPLACE FUNCTION event_checkin(p JSONB)
 RETURNS JSONB
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -125,6 +136,7 @@ DECLARE
   v_name     TEXT := btrim(coalesce(p ->> 'name', ''));
   v_org      TEXT := nullif(btrim(coalesce(p ->> 'org', '')), '');
   v_last3    TEXT := coalesce(p ->> 'mobile_last3', '');
+  v_intent   TEXT := tada_partner_intent_version(p ->> 'partner_intent');
   v_state    TEXT;
   v_mobiles  TEXT[];
   v_hit      TEXT;
@@ -193,9 +205,11 @@ BEGIN
     END IF;
   END IF;
 
-  INSERT INTO tada_event_checkins (event_code, name, kind, org, verified, responder_id, line_display_name)
+  INSERT INTO tada_event_checkins (event_code, name, kind, org, verified, responder_id, line_display_name,
+                                   partner_intent_version, partner_intent_at)
   VALUES (v_code, v_name, CASE WHEN v_guest THEN 'guest' ELSE 'roster' END,
-          CASE WHEN v_guest THEN v_org END, v_verified, v_rid, v_nick)
+          CASE WHEN v_guest THEN v_org END, v_verified, v_rid, v_nick,
+          v_intent, CASE WHEN v_intent IS NOT NULL THEN now() END)
   RETURNING * INTO v_row;
   RETURN jsonb_build_object('ok', TRUE, 'already', FALSE, 'name', v_row.name, 'kind', v_row.kind,
                             'verified', v_row.verified, 'checked_in_at', v_row.checked_in_at);

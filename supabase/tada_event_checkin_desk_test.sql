@@ -91,5 +91,50 @@ DO $$ BEGIN
   IF (SELECT count(*) FROM pg_proc WHERE proname = 'event_checkin_desk') <> 1 THEN RAISE EXCEPTION 'FAIL 7g: event_checkin_desk 應只有一個版本'; END IF;
 END $$;
 
+-- 8. 拍照、拒絕拍照、合作意向、補簽名、照片 30 天刪除
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"email":"desk-staff@example.test"}', true);
+DO $$ DECLARE r JSONB; BEGIN
+  r := event_checkin_desk('t-desk', '拍照來賓', TRUE, NULL, NULL, 'data:image/jpeg;base64,/9j/4AAQ', FALSE, TRUE);
+  IF NOT (r ->> 'photo')::boolean OR NOT (r ->> 'partner_intent')::boolean THEN RAISE EXCEPTION 'FAIL 8a: %', r; END IF;
+  r := event_checkin_desk('t-desk', '拒拍來賓', TRUE, NULL, NULL, NULL, TRUE, FALSE);
+  IF (r ->> 'photo')::boolean OR (r ->> 'partner_intent')::boolean THEN RAISE EXCEPTION 'FAIL 8b: %', r; END IF;
+  BEGIN PERFORM event_checkin_desk('t-desk', '亂照來賓', TRUE, NULL, NULL, 'data:image/png;base64,xx'); RAISE EXCEPTION 'FAIL 8c';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '照片格式%' THEN RAISE; END IF; END;
+  -- 補簽名：LINE 報到的測乙乙補簽、再簽一次覆蓋；沒報到的人擋下
+  r := event_checkin_sign('t-desk', '測乙乙', 'data:image/png;base64,AAAA');
+  r := event_checkin_sign('t-desk', '測乙乙', 'data:image/png;base64,BBBB');
+  IF NOT (r ->> 'ok')::boolean THEN RAISE EXCEPTION 'FAIL 8d: %', r; END IF;
+  BEGIN PERFORM event_checkin_sign('t-desk', '沒來的人', 'data:image/png;base64,AAAA'); RAISE EXCEPTION 'FAIL 8e';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '%還沒有報到%' THEN RAISE; END IF; END;
+  BEGIN PERFORM event_checkin_sign('t-desk', '測乙乙', ''); RAISE EXCEPTION 'FAIL 8f';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '請先簽名%' THEN RAISE; END IF; END;
+END $$;
+SELECT set_config('request.jwt.claims', '{"email":"nobody@example.test"}', true);
+DO $$ BEGIN
+  BEGIN PERFORM event_checkin_sign('t-desk', '測乙乙', 'data:image/png;base64,CCCC'); RAISE EXCEPTION 'FAIL 8g';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '請先登入%' THEN RAISE; END IF; END;
+  IF (SELECT count(*) FROM tada_event_checkin_photos) <> 0 THEN RAISE EXCEPTION 'FAIL 8h: 非後台人員不應讀到照片'; END IF;
+END $$;
+RESET ROLE;
+DO $$ DECLARE n INT; BEGIN
+  IF NOT EXISTS (SELECT 1 FROM tada_event_checkins c JOIN tada_event_checkin_photos p ON p.checkin_id = c.id
+                  WHERE c.event_code='t-desk' AND c.name='拍照來賓' AND c.partner_intent_version='milk-intent-v1' AND NOT c.photo_declined)
+    THEN RAISE EXCEPTION 'FAIL 8i: 照片或意向沒存'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM tada_event_checkins WHERE event_code='t-desk' AND name='拒拍來賓' AND photo_declined AND partner_intent_version IS NULL)
+    THEN RAISE EXCEPTION 'FAIL 8j: 拒絕拍照沒記錄'; END IF;
+  IF (SELECT s.image FROM tada_event_checkin_signatures s JOIN tada_event_checkins c ON c.id=s.checkin_id WHERE c.event_code='t-desk' AND c.name='測乙乙') <> 'data:image/png;base64,BBBB'
+    THEN RAISE EXCEPTION 'FAIL 8k: 補簽名應覆蓋為新簽名'; END IF;
+  -- 時段還沒結束滿 30 天：不刪；改成 31 天前結束：刪
+  n := tada_checkin_purge_photos();
+  IF n <> 0 THEN RAISE EXCEPTION 'FAIL 8l: 未滿 30 天不應刪 (%)', n; END IF;
+  UPDATE tada_event_checkin_keys SET valid_from = now() - interval '32 days', valid_until = now() - interval '31 days' WHERE event_code = 't-desk';
+  n := tada_checkin_purge_photos();
+  IF n <> 1 OR EXISTS (SELECT 1 FROM tada_event_checkin_photos p JOIN tada_event_checkins c ON c.id=p.checkin_id WHERE c.event_code='t-desk')
+    THEN RAISE EXCEPTION 'FAIL 8m: 滿 30 天應刪除照片 (%)', n; END IF;
+  IF NOT EXISTS (SELECT 1 FROM tada_event_checkin_signatures s JOIN tada_event_checkins c ON c.id=s.checkin_id WHERE c.event_code='t-desk')
+    THEN RAISE EXCEPTION 'FAIL 8n: 簽名不應被照片清除刪掉'; END IF;
+END $$;
+
 SELECT 'tada_event_checkin_desk_test: 全部通過' AS result;
 ROLLBACK;

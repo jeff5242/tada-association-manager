@@ -12,7 +12,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--ink:#1a1a14;--green-deep:#1e3320;--green-light:#5a8a60;--gold:#b8913a;--gold-light:#d4a853;--line:#cfc6ae;--cream:#f3efe4;}
-@page{size:A4;margin:14mm 12mm 14mm;}
+@page{size:A4;margin:14mm 12mm 16mm;
+  @bottom-center{content:"第 " counter(page) " 頁／共 " counter(pages) " 頁";font-family:'Noto Sans TC',sans-serif;font-size:8pt;color:#8a826d;}}
 body{font-family:'Noto Sans TC',sans-serif;color:var(--ink);background:#e9e5da;}
 #app{display:none;}
 .toolbar{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 16px;background:var(--green-deep);color:#e6efe7;font-size:14px;}
@@ -41,6 +42,10 @@ td.sig{text-align:center;}
 td.sig img{max-height:12.5mm;max-width:100%;vertical-align:middle;}
 td.absent{color:#a39b86;font-size:9pt;}
 .empty{font-size:10pt;color:#8a826d;padding:2mm 0;}
+.note{margin-top:6mm;font-size:8.5pt;line-height:1.7;color:#5c5647;border-left:2px solid var(--line);padding-left:3mm;break-inside:avoid;}
+.stamps{width:100%;border-collapse:collapse;margin-top:6mm;break-inside:avoid;}
+.stamps th{background:var(--cream);font-size:9.5pt;text-align:center;padding:1.6mm;border:1px solid var(--line);width:33.33%;}
+.stamps td{height:24mm;border:1px solid var(--line);}
 .foot{margin-top:5mm;font-size:8.5pt;color:#8a826d;display:flex;justify-content:space-between;}
 @media print{
   body{background:#fff;}
@@ -61,7 +66,12 @@ td.absent{color:#a39b86;font-size:9pt;}
     <div class="info" id="info"></div>
     <div class="stats" id="stats"></div>
     <div id="sections"></div>
-    <div class="foot"><span id="made"></span><span>簽名為報到時於現場報到台留存</span></div>
+    <div class="note" id="sys-note">本簽到表由本會「活動報到系統」產製。報到時間由系統自動記錄；「報到方式」為「報到台」者，由工作人員在現場平板點選報到，「LINE」者由本人以 LINE 掃描會場 QR Code 報到。簽名欄的簽名為本人報到時（或事後補簽時）在現場平板以手寫電子簽名留存；未簽名者可於列印後親筆補簽。</div>
+    <table class="stamps" aria-label="核章欄">
+      <thead><tr><th>理事長</th><th>秘書長</th><th>承辦人</th></tr></thead>
+      <tbody><tr><td></td><td></td><td></td></tr></tbody>
+    </table>
+    <div class="foot"><span id="made"></span><span id="ev-code"></span></div>
   </div>
 </div>
 
@@ -152,6 +162,7 @@ async function build(){
   if(others.length || !formal.length) box.appendChild(section(formal.length ? '列席' : '名單', others, '職稱'));
   box.appendChild(section('來賓', guests, '單位與職稱'));
   $('made').textContent = `產製時間：${C.fmtTime(new Date().toISOString())}`;
+  $('ev-code').textContent = `活動代碼：${code}`;
 }
 
 TadaAuth.gate({ need:'staff', title:'簽到表' }).then(async () => {

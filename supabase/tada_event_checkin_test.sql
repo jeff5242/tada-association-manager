@@ -162,5 +162,23 @@ DO $$ DECLARE n INT; BEGIN
 END $$;
 RESET ROLE;
 
+-- 12. 合作意向（選填）：勾選才記錄版本與時間；不勾為 NULL
+SET LOCAL ROLE anon;
+DO $$ DECLARE r JSONB; BEGIN
+  r := event_checkin(jsonb_build_object('event_code','t-ck','key','key-open-123456','responder_id','Uintent1aaaaaaaaaaaaaaaaaaaaaaaaa',
+         'guest',true,'name','意向來賓','org','某公司','partner_intent',true));
+  IF NOT (r ->> 'ok')::boolean THEN RAISE EXCEPTION 'FAIL 12a: %', r; END IF;
+  r := event_checkin(jsonb_build_object('event_code','t-ck','key','key-open-123456','responder_id','Uintent2aaaaaaaaaaaaaaaaaaaaaaaaa',
+         'guest',true,'name','沒勾來賓'));
+  IF NOT (r ->> 'ok')::boolean THEN RAISE EXCEPTION 'FAIL 12b: %', r; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM tada_event_checkins WHERE event_code='t-ck' AND name='意向來賓'
+                  AND partner_intent_version = 'milk-intent-v1' AND partner_intent_at IS NOT NULL) THEN RAISE EXCEPTION 'FAIL 12c: 勾選應記錄版本'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM tada_event_checkins WHERE event_code='t-ck' AND name='沒勾來賓'
+                  AND partner_intent_version IS NULL AND partner_intent_at IS NULL) THEN RAISE EXCEPTION 'FAIL 12d: 沒勾不應記錄'; END IF;
+END $$;
+
 SELECT 'tada_event_checkin_test: 全部通過' AS result;
 ROLLBACK;

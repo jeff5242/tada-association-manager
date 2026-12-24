@@ -8,6 +8,7 @@
 <script src="/assets/liff-common.js"></script>
 <script src="/assets/tada-auth.js"></script>
 <script src="/survey/checkin-common.js"></script>
+<script src="/survey/checkin-notices.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
@@ -92,11 +93,37 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 #qr-full .exit{position:absolute;top:14px;right:16px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#cfe0d1;border-radius:8px;padding:8px 14px;font-size:14px;font-family:inherit;cursor:pointer;}
 .modal{position:fixed;inset:0;z-index:20;background:rgba(20,30,20,.55);display:none;align-items:center;justify-content:center;padding:20px;}
 .modal.on{display:flex;}
-.sheet{background:#fff;border-radius:16px;padding:22px 24px 18px;width:min(720px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.sheet{background:#fff;border-radius:16px;padding:22px 24px 18px;width:min(940px,100%);max-height:94vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.sheet.small{width:min(460px,100%);}
+.sign-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:12px;}
+@media (min-width: 760px){.sheet:not(.sign-only) .sign-grid{grid-template-columns:1fr 250px;}}
+.sheet.sign-only .cam-col,.sheet.sign-only .intent{display:none;}
+.cam-col{display:flex;flex-direction:column;gap:8px;}
+.cam{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#1e2a20;}
+.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
+.cam .cam-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#dfe9e0;font-size:13px;line-height:1.6;}
+.cam.off video{visibility:hidden;}
+.decline{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;cursor:pointer;}
+.decline input{width:20px;height:20px;accent-color:var(--green-deep);}
+.photo-notice{font-size:12px;line-height:1.6;color:#5c5647;background:var(--cream);border-radius:8px;padding:8px 10px;}
+.intent{margin-top:12px;font-size:14px;line-height:1.7;border:1px solid var(--line);border-radius:10px;padding:10px 14px;}
+.intent-row{display:flex;gap:10px;align-items:flex-start;cursor:pointer;}
+.intent-row input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--green-deep);}
+.intent-note{color:var(--green-light);font-size:12px;margin:2px 0 0 32px;}
+.notice-more{font-size:12px;color:#5c5647;margin-top:4px;}
+.intent .notice-more{margin-left:32px;}
+.notice-more summary{color:var(--green-mid);font-weight:700;cursor:pointer;}
+.notice-more .notice-title{font-weight:700;margin:6px 0 4px;}
+.notice-more p{margin:3px 0;}
+.act-status{font-size:15px;color:var(--green-light);margin-top:6px;}
+.act-btns{display:flex;flex-direction:column;gap:10px;margin-top:16px;}
+.act-btns button{padding:14px;font-size:17px;font-weight:700;font-family:inherit;border-radius:10px;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:var(--ink);}
+.act-btns button.primary{background:var(--green-deep);border-color:var(--green-deep);color:var(--gold-light);}
+.act-btns button.danger{color:var(--red);border-color:#e7c3bd;}
 .sheet h3{font-family:'Noto Serif TC',serif;font-size:26px;color:var(--green-deep);}
 .sheet .sub{font-size:15px;color:var(--green-light);margin-top:6px;}
 .pad-wrap{position:relative;margin-top:14px;border:2px dashed var(--line);border-radius:12px;background:#fdfcf8;}
-#sig-pad{display:block;width:100%;height:260px;touch-action:none;cursor:crosshair;}
+#sig-pad{display:block;width:100%;height:230px;touch-action:none;cursor:crosshair;}
 .pad-wrap .base{position:absolute;left:24px;right:24px;bottom:52px;border-bottom:1px solid #d8cfb8;pointer-events:none;}
 .pad-wrap .ph{position:absolute;left:24px;bottom:22px;font-size:13px;color:#b3a98f;pointer-events:none;}
 .sheet .row{display:flex;gap:10px;margin-top:14px;align-items:center;}
@@ -166,14 +193,22 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 </div>
 
 <div id="sig-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="sig-title">
-  <div class="sheet">
+  <div class="sheet" id="sig-sheet">
     <h3 id="sig-title">報到</h3>
-    <div class="sub">可以在框內簽名，也可以不簽，直接按「確認報到」。</div>
-    <div class="pad-wrap">
-      <canvas id="sig-pad" aria-label="簽名區"></canvas>
-      <div class="base"></div>
-      <div class="ph">請在線上簽名（選填）</div>
+    <div class="sub" id="sig-sub">可以在框內簽名，也可以不簽，直接按「確認報到」。</div>
+    <div class="sign-grid">
+      <div class="pad-wrap">
+        <canvas id="sig-pad" aria-label="簽名區"></canvas>
+        <div class="base"></div>
+        <div class="ph" id="sig-ph">請在線上簽名（選填）</div>
+      </div>
+      <div class="cam-col">
+        <div class="cam" id="cam"><video id="cam-video" autoplay muted playsinline></video><div class="cam-msg" id="cam-msg"></div></div>
+        <label class="decline"><input type="checkbox" id="photo-decline"> 本人不同意拍照</label>
+        <div class="photo-notice" id="photo-notice"></div>
+      </div>
     </div>
+    <div class="intent" id="desk-intent"></div>
     <div class="row">
       <button type="button" id="sig-clear">清除重簽</button>
       <span class="sp"></span>
@@ -192,6 +227,18 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
     <div class="stack">
       <button type="button" id="undo-keep">保留報到</button>
       <button type="button" id="undo-hold"><span class="fill"></span><span class="txt" id="undo-hold-txt"></span></button>
+    </div>
+  </div>
+</div>
+
+<div id="act-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="act-title">
+  <div class="sheet small">
+    <h3 id="act-title"></h3>
+    <div class="act-status" id="act-status"></div>
+    <div class="act-btns">
+      <button type="button" class="primary" id="act-sign">補簽名</button>
+      <button type="button" class="danger" id="act-undo">取消報到</button>
+      <button type="button" id="act-back">返回</button>
     </div>
   </div>
 </div>
@@ -252,16 +299,80 @@ function padExport(){
   out.getContext('2d').drawImage(c, x, y, w, h, 0, 0, out.width, out.height);
   return out.toDataURL('image/png');
 }
-function openSign(title){
+// 報到拍照：前鏡頭，按「確認報到」時擷取一張 JPEG
+const PHOTO_W = 480;
+const PHOTO_QUALITY = 0.72;
+const cam = { stream: null, failed: false };
+async function startCamera(){
+  if(cam.stream || cam.failed) return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ cam.failed = true; return; }
+  try{
+    cam.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false });
+    $('cam-video').srcObject = cam.stream;
+  }catch(e){ cam.failed = true; }
+}
+function renderCam(){
+  const declined = $('photo-decline').checked;
+  $('cam').classList.toggle('off', declined || cam.failed || !cam.stream);
+  $('cam-msg').textContent = declined ? '本人不同意拍照：請工作人員人工核對身分。'
+    : cam.failed ? '相機無法使用：請工作人員人工核對身分。'
+    : !cam.stream ? '相機啟動中…' : '';
+}
+function capturePhoto(){
+  const v = $('cam-video');
+  if($('photo-decline').checked || !cam.stream || !v.videoWidth) return null;
+  const c = document.createElement('canvas');
+  c.width = PHOTO_W; c.height = Math.round(PHOTO_W * v.videoHeight / v.videoWidth);
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', PHOTO_QUALITY);
+}
+
+// mode：'checkin'＝報到（簽名選填＋拍照＋合作意向）；'sign'＝補簽名（必須簽）
+function openSign(title, mode){
+  const signOnly = mode === 'sign';
+  pad.mode = signOnly ? 'sign' : 'checkin';
   $('sig-title').textContent = title;
+  $('sig-sheet').classList.toggle('sign-only', signOnly);
+  $('sig-sub').textContent = signOnly ? '請在框內簽名，再按「儲存簽名」。' : '可以在框內簽名，也可以不簽，直接按「確認報到」。';
+  $('sig-ph').textContent = signOnly ? '請在線上簽名' : '請在線上簽名（選填）';
+  $('sig-ok').textContent = signOnly ? '儲存簽名' : '確認報到';
+  $('sig-cancel').textContent = signOnly ? '返回，不簽名' : '返回，不報到';
+  $('photo-decline').checked = false;
+  if($('intent-cb')) $('intent-cb').checked = false;
   $('sig-modal').classList.add('on');
   padReset();
+  if(!signOnly){ renderCam(); startCamera().then(renderCam); }
   return new Promise(res => { pad.resolve = res; });
 }
 function closeSign(result){
   $('sig-modal').classList.remove('on');
   const r = pad.resolve; pad.resolve = null;
   if(r) r(result);
+}
+function confirmSign(){
+  const sig = padExport();
+  if(pad.mode === 'sign'){
+    if(!sig){ $('sig-sub').textContent = '還沒有簽名：請在框內簽名，再按「儲存簽名」。'; return; }
+    closeSign({ ok: true, sig });
+    return;
+  }
+  const photo = capturePhoto();
+  closeSign({ ok: true, sig, photo, declined: $('photo-decline').checked,
+              intent: !!($('intent-cb') && $('intent-cb').checked) });
+}
+
+// 已報到的人：補簽名或取消報到
+function openActions(rec){
+  $('act-title').textContent = rec.name;
+  $('act-status').textContent = `${recText(rec)}${isSigned(rec) ? '' : '・還沒簽名'}`;
+  $('act-sign').textContent = isSigned(rec) ? '重新簽名' : '補簽名';
+  $('act-modal').classList.add('on');
+  return new Promise(res => {
+    const done = v => { $('act-modal').classList.remove('on'); res(v); };
+    $('act-sign').onclick = () => done('sign');
+    $('act-undo').onclick = () => done('undo');
+    $('act-back').onclick = () => done(null);
+  });
 }
 function initPad(){
   const c = $('sig-pad');
@@ -271,7 +382,12 @@ function initPad(){
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
   $('sig-clear').onclick = () => padReset();
   $('sig-cancel').onclick = () => closeSign({ ok: false, sig: null });
-  $('sig-ok').onclick = () => closeSign({ ok: true, sig: padExport() });
+  $('sig-ok').onclick = confirmSign;
+  $('photo-decline').addEventListener('change', renderCam);
+  if(window.TadaNotices){
+    TadaNotices.renderPhoto($('photo-notice'));
+    TadaNotices.renderIntent($('desk-intent'), 'intent-cb');
+  }
   document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && pad.resolve) closeSign({ ok: false, sig: null }); });
 }
 
@@ -452,15 +568,39 @@ function render(){
 }
 
 async function onTile(name, rec){
-  if(rec){ await undo(rec); return; }
-  const sign = await openSign(`${name}　報到`);
+  if(rec){
+    const act = await openActions(rec);
+    if(act === 'undo') await undo(rec);
+    if(act === 'sign') await resign(rec);
+    return;
+  }
+  const sign = await openSign(`${name}　報到`, 'checkin');
   if(!sign.ok) return;
   busy.add(name); render();
   try{
-    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: false, p_org: null, p_signature: sign.sig });
-    say(res.already ? `${name} 已經報到過了（${C.fmtClock(res.checked_in_at)}）` : `✓ ${name} 報到完成${res.signed ? '（已簽名）' : ''}`, 'ok');
+    const res = await rpc('event_checkin_desk', deskPayload(name, false, null, sign));
+    say(res.already ? `${name} 已經報到過了（${C.fmtClock(res.checked_in_at)}）` : `✓ ${name} 報到完成${doneNote(res)}`, 'ok');
   }catch(e){ say(e.message, 'err'); }
   busy.delete(name);
+  await refresh();
+}
+
+function deskPayload(name, guest, org, sign){
+  return { p_code: code, p_name: name, p_guest: guest, p_org: org, p_signature: sign.sig,
+           p_photo: sign.photo || null, p_photo_declined: !!sign.declined, p_partner_intent: !!sign.intent };
+}
+function doneNote(res){
+  const notes = [res.signed && '已簽名', res.photo && '已拍照'].filter(Boolean);
+  return notes.length ? `（${notes.join('、')}）` : '';
+}
+
+async function resign(rec){
+  const sign = await openSign(`${rec.name}　補簽名`, 'sign');
+  if(!sign.ok) return;
+  try{
+    await rpc('event_checkin_sign', { p_code: code, p_name: rec.name, p_signature: sign.sig });
+    say(`✓ ${rec.name} 簽名已儲存`, 'ok');
+  }catch(e){ say('簽名儲存失敗：' + e.message, 'err'); }
   await refresh();
 }
 
@@ -480,12 +620,12 @@ async function undo(rec){
 async function checkinGuest(){
   const name = $('g-name').value.trim();
   if(!name){ say('請輸入來賓姓名。', 'err'); $('g-name').focus(); return; }
-  const sign = await openSign(`來賓 ${name}　報到`);
+  const sign = await openSign(`來賓 ${name}　報到`, 'checkin');
   if(!sign.ok) return;
   $('g-btn').disabled = true;
   try{
-    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: true, p_org: $('g-org').value.trim(), p_signature: sign.sig });
-    say(res.already ? `${name} 已經報到過了` : `✓ 來賓 ${name} 報到完成${res.signed ? '（已簽名）' : ''}`, 'ok');
+    const res = await rpc('event_checkin_desk', deskPayload(name, true, $('g-org').value.trim(), sign));
+    say(res.already ? `${name} 已經報到過了` : `✓ 來賓 ${name} 報到完成${doneNote(res)}`, 'ok');
     $('g-name').value = ''; $('g-org').value = '';
   }catch(e){ say(e.message, 'err'); }
   $('g-btn').disabled = false;

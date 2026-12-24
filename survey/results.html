@@ -55,6 +55,9 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
 .pill.ok{background:rgba(45,82,53,.12);color:var(--green-mid);margin-left:6px;}
 .pill.warn{background:rgba(184,145,58,.16);color:#7a5c14;margin-left:6px;}
 .pill.proxy{background:rgba(41,98,160,.12);color:#2a5d8f;margin-left:6px;}
+.ck-extras{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.ck-photo{font-size:12px;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;font-family:inherit;}
+.ck-photo-img{width:96px;border-radius:6px;display:block;}
 </style>
 </head>
 <body>
@@ -87,7 +90,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;}
     <div class="ck-sum" id="ck-sum"></div>
     <div class="pending" id="ck-pending"></div>
     <div class="scroll"><table>
-      <thead><tr><th>報到時間</th><th>姓名</th><th>職稱／單位</th><th>身分確認</th><th>報到方式</th><th></th></tr></thead>
+      <thead><tr><th>報到時間</th><th>姓名</th><th>職稱／單位</th><th>身分確認</th><th>報到方式</th><th>照片／合作意向</th><th></th></tr></thead>
       <tbody id="ck-body"></tbody>
     </table></div>
   </div>
@@ -179,7 +182,7 @@ async function loadResponses(){
       getJson(`tada_event_survey_responses?event_code=eq.${code}&select=*&order=updated_at.desc`),
       getJson(`tada_event_survey_roster?event_code=eq.${code}&select=name,role,sort&order=sort`).catch(() => []),
       getJson(`tada_event_checkin_keys?event_code=eq.${code}&select=valid_from,valid_until`).catch(() => []),
-      getJson(`tada_event_checkins?event_code=eq.${code}&select=*&order=checked_in_at.desc`).catch(() => []),
+      getJson(`tada_event_checkins?event_code=eq.${code}&select=*,photo:tada_event_checkin_photos(checkin_id)&order=checked_in_at.desc`).catch(() => []),
     ]);
     ckKey = keys[0] || null;
   }catch(e){ showErr('讀取回覆失敗：' + e.message); return; }
@@ -303,7 +306,7 @@ function renderCheckins(ev){
 
   const roleOf = name => (roster.find(r => r.name === name) || {}).role || '';
   const tb = $('ck-body'); tb.innerHTML = '';
-  if(!checkins.length) emptyRow(tb, 6, '還沒有人報到。');
+  if(!checkins.length) emptyRow(tb, 7, '還沒有人報到。');
   checkins.forEach(c => {
     const tr = document.createElement('tr');
     cell(tr, fmtTime(c.checked_in_at), 'muted');
@@ -311,11 +314,35 @@ function renderCheckins(ev){
     cell(tr, c.kind === 'guest' ? (c.org || '來賓') : roleOf(c.name));
     cell(tr, c.kind === 'guest' ? pill('來賓', 'hsr') : (c.verified ? pill('已驗證', 'ok') : pill('未驗證', 'warn')));
     cell(tr, c.method === 'desk' ? '報到台' : `LINE${c.line_display_name ? '：' + c.line_display_name : ''}`);
+    cell(tr, extrasCell(c));
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ck-undo'; b.textContent = '取消報到';
     b.onclick = () => undoCheckin(c);
     cell(tr, b);
     tb.appendChild(tr);
   });
+}
+
+// 照片按了才載入（每張約 40KB，避免每 30 秒自動更新都下載）
+function extrasCell(c){
+  const box = document.createElement('div'); box.className = 'ck-extras';
+  const hasPhoto = !!c.photo && (!Array.isArray(c.photo) || c.photo.length > 0);
+  if(hasPhoto){
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ck-photo'; b.textContent = '看照片';
+    b.onclick = async () => {
+      b.disabled = true;
+      try{
+        const rows = await getJson(`tada_event_checkin_photos?checkin_id=eq.${c.id}&select=image`);
+        if(!rows.length) throw new Error('照片已刪除');
+        const img = document.createElement('img'); img.src = rows[0].image; img.alt = `${c.name} 報到照片`; img.className = 'ck-photo-img';
+        b.replaceWith(img);
+      }catch(e){ b.textContent = '讀取失敗：' + e.message; }
+    };
+    box.appendChild(b);
+  }else if(c.photo_declined){
+    box.appendChild(pill('拒絕拍照', 'warn'));
+  }
+  if(c.partner_intent_version) box.appendChild(pill('有合作意向', 'ok'));
+  return box;
 }
 
 async function undoCheckin(c){

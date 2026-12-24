@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="../assets/liff-common.js"></script>
+<script src="checkin-notices.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -48,6 +49,14 @@ select{width:100%;padding:12px 38px 12px 12px;border:1.5px solid var(--line);bor
 .state .who{font-family:'Noto Serif TC',serif;font-size:32px;font-weight:900;color:var(--green-deep);margin-top:14px;}
 .state .sub2{font-size:15px;color:var(--green-light);margin-top:10px;line-height:1.8;}
 .state .time{display:inline-block;margin-top:16px;padding:6px 16px;border-radius:20px;background:rgba(45,82,53,0.1);color:var(--green-mid);font-weight:700;font-variant-numeric:tabular-nums;}
+.intent{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:13px;line-height:1.7;color:var(--ink);}
+.intent-row{display:flex;gap:10px;align-items:flex-start;cursor:pointer;}
+.intent-row input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--green-deep);}
+.intent-note{color:var(--green-light);font-size:12px;margin:4px 0 0 30px;}
+.notice-more{margin:6px 0 0 30px;font-size:12px;color:#5c5647;}
+.notice-more summary{color:var(--green-mid);font-weight:700;cursor:pointer;}
+.notice-more .notice-title{font-weight:700;margin:6px 0 4px;}
+.notice-more p{margin:4px 0;}
 .loading{text-align:center;padding:80px 20px;color:var(--green-light);font-size:14px;}
 .hide{display:none !important;}
 </style>
@@ -118,6 +127,7 @@ select{width:100%;padding:12px 38px 12px 12px;border:1.5px solid var(--line);bor
       </div>
     </div>
 
+    <div class="intent" id="intent-box"></div>
     <button type="button" class="submit" id="submit-btn" onclick="doCheckin()">報到</button>
     <button type="button" class="link hide" id="not-me" onclick="showPicker()">我不是這位，改選其他人</button>
   </div>
@@ -233,11 +243,13 @@ function renderForm(){
     $('me-role').textContent = me.role || '';
   }
   show('me-card', !!me); show('not-me', !!me); show('pick-card', !me);
+  if(window.TadaNotices && !$('intent-cb')) TadaNotices.renderIntent($('intent-box'), 'intent-cb');
   show('loading', false); show('form-view', true);
 }
 
 function collect(){
-  const base = { event_code: state.code, key: state.key, responder_id: state.responderId, line_display_name: state.lineName };
+  const base = { event_code: state.code, key: state.key, responder_id: state.responderId, line_display_name: state.lineName,
+                 partner_intent: !!($('intent-cb') && $('intent-cb').checked) };
   if(state.useMe) return Object.assign(base, { name: state.info.me });
   if(state.kind === 'guest'){
     const name = $('guest-name').value.trim();
