@@ -90,6 +90,20 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 #qr-full .count{font-size:clamp(15px,2vw,20px);color:#cfe0d1;}
 #qr-full .latest{font-size:clamp(15px,2vw,20px);color:var(--gold-light);min-height:1.5em;}
 #qr-full .exit{position:absolute;top:14px;right:16px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#cfe0d1;border-radius:8px;padding:8px 14px;font-size:14px;font-family:inherit;cursor:pointer;}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(20,30,20,.55);display:none;align-items:center;justify-content:center;padding:20px;}
+.modal.on{display:flex;}
+.sheet{background:#fff;border-radius:16px;padding:22px 24px 18px;width:min(720px,100%);box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.sheet h3{font-family:'Noto Serif TC',serif;font-size:26px;color:var(--green-deep);}
+.sheet .sub{font-size:15px;color:var(--green-light);margin-top:6px;}
+.pad-wrap{position:relative;margin-top:14px;border:2px dashed var(--line);border-radius:12px;background:#fdfcf8;}
+#sig-pad{display:block;width:100%;height:260px;touch-action:none;cursor:crosshair;}
+.pad-wrap .base{position:absolute;left:24px;right:24px;bottom:52px;border-bottom:1px solid #d8cfb8;pointer-events:none;}
+.pad-wrap .ph{position:absolute;left:24px;bottom:22px;font-size:13px;color:#b3a98f;pointer-events:none;}
+.sheet .row{display:flex;gap:10px;margin-top:14px;align-items:center;}
+.sheet .row .sp{flex:1;}
+.sheet .row button{padding:13px 20px;font-size:16px;font-weight:700;font-family:inherit;border-radius:10px;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:var(--ink);}
+.sheet .row button.primary{background:var(--green-deep);border-color:var(--green-deep);color:var(--gold-light);padding:13px 28px;}
+.sheet .note{font-size:12px;color:#9a917c;margin-top:10px;}
 </style>
 </head>
 <body>
@@ -136,6 +150,25 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
   </div>
 </div>
 
+<div id="sig-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="sig-title">
+  <div class="sheet">
+    <h3 id="sig-title">報到</h3>
+    <div class="sub">可以在框內簽名，也可以不簽，直接按「確認報到」。</div>
+    <div class="pad-wrap">
+      <canvas id="sig-pad" aria-label="簽名區"></canvas>
+      <div class="base"></div>
+      <div class="ph">請在線上簽名（選填）</div>
+    </div>
+    <div class="row">
+      <button type="button" id="sig-clear">清除重簽</button>
+      <span class="sp"></span>
+      <button type="button" id="sig-cancel">取消</button>
+      <button type="button" id="sig-ok" class="primary">確認報到</button>
+    </div>
+    <div class="note">簽名只用於本次會議的簽到表。</div>
+  </div>
+</div>
+
 <div id="qr-full" role="dialog" aria-label="報到 QR Code">
   <button type="button" class="exit" onclick="showFullQr(false)">回到點名</button>
   <h2 id="qf-title">現場報到</h2>
@@ -162,6 +195,59 @@ const TILE = { minW: 150, minH: 84, maxH: 120, gap: 10, minCols: 4 };
 let tab = 'all';
 let page = 0;
 let pageCount = 1;
+const SIG_EXPORT_MAX_W = 600;
+const SIG_PAD_PX = 12;
+
+// 簽名框：回傳 Promise<{ ok, sig }>；sig 為裁切後的透明底 PNG data URL，沒簽為 null
+const pad = { ctx: null, drawing: false, ink: false, box: null, resolve: null };
+function padReset(){
+  const c = $('sig-pad'), dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr);
+  pad.ctx = c.getContext('2d');
+  pad.ctx.lineCap = 'round'; pad.ctx.lineJoin = 'round'; pad.ctx.lineWidth = 3.2 * dpr; pad.ctx.strokeStyle = '#141a3a';
+  pad.ink = false; pad.box = null;
+}
+function padPoint(ev){
+  const c = $('sig-pad'), r = c.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * c.width / r.width, y: (ev.clientY - r.top) * c.height / r.height };
+}
+function padGrow(p){
+  const b = pad.box || { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+  pad.box = { x0: Math.min(b.x0, p.x), y0: Math.min(b.y0, p.y), x1: Math.max(b.x1, p.x), y1: Math.max(b.y1, p.y) };
+}
+function padExport(){
+  if(!pad.ink || !pad.box) return null;
+  const c = $('sig-pad'), m = SIG_PAD_PX * (window.devicePixelRatio || 1);
+  const x = Math.max(0, pad.box.x0 - m), y = Math.max(0, pad.box.y0 - m);
+  const w = Math.min(c.width, pad.box.x1 + m) - x, h = Math.min(c.height, pad.box.y1 + m) - y;
+  const k = Math.min(1, SIG_EXPORT_MAX_W / w);
+  const out = document.createElement('canvas'); out.width = Math.max(1, Math.round(w * k)); out.height = Math.max(1, Math.round(h * k));
+  out.getContext('2d').drawImage(c, x, y, w, h, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png');
+}
+function openSign(title){
+  $('sig-title').textContent = title;
+  $('sig-modal').classList.add('on');
+  padReset();
+  return new Promise(res => { pad.resolve = res; });
+}
+function closeSign(result){
+  $('sig-modal').classList.remove('on');
+  const r = pad.resolve; pad.resolve = null;
+  if(r) r(result);
+}
+function initPad(){
+  const c = $('sig-pad');
+  c.addEventListener('pointerdown', ev => { ev.preventDefault(); c.setPointerCapture(ev.pointerId); pad.drawing = true; const p = padPoint(ev); padGrow(p); pad.ctx.beginPath(); pad.ctx.moveTo(p.x, p.y); pad.ctx.lineTo(p.x + 0.1, p.y + 0.1); pad.ctx.stroke(); pad.ink = true; });
+  c.addEventListener('pointermove', ev => { if(!pad.drawing) return; const p = padPoint(ev); padGrow(p); pad.ctx.lineTo(p.x, p.y); pad.ctx.stroke(); });
+  const end = () => { pad.drawing = false; };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  $('sig-clear').onclick = () => padReset();
+  $('sig-cancel').onclick = () => closeSign({ ok: false, sig: null });
+  $('sig-ok').onclick = () => closeSign({ ok: true, sig: padExport() });
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && pad.resolve) closeSign({ ok: false, sig: null }); });
+}
+const isSigned = c => !!c.sig && (!Array.isArray(c.sig) || c.sig.length > 0);
 
 function drawQr(el, size){
   el.innerHTML = '';
@@ -246,7 +332,7 @@ function tile(name, sub, rec, onClick){
   const n = document.createElement('div'); n.className = 'n'; n.textContent = name;
   const r = document.createElement('div'); r.className = 'r'; r.textContent = sub || '';
   const s = document.createElement('div'); s.className = 's';
-  s.textContent = rec ? `${C.fmtClock(rec.checked_in_at)} ${rec.method === 'desk' ? '報到台' : 'LINE'}` : '點一下報到';
+  s.textContent = rec ? `${C.fmtClock(rec.checked_in_at)} ${rec.method === 'desk' ? '報到台' : 'LINE'}${isSigned(rec) ? '・已簽名' : ''}` : '點一下報到';
   b.append(n, r, s);
   b.disabled = busy.has(name);
   b.onclick = onClick;
@@ -295,10 +381,12 @@ function render(){
 
 async function onTile(name, rec){
   if(rec){ await undo(rec); return; }
+  const sign = await openSign(`${name}　報到`);
+  if(!sign.ok) return;
   busy.add(name); render();
   try{
-    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: false, p_org: null });
-    say(res.already ? `${name} 已經報到過了（${C.fmtClock(res.checked_in_at)}）` : `✓ ${name} 報到完成`, 'ok');
+    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: false, p_org: null, p_signature: sign.sig });
+    say(res.already ? `${name} 已經報到過了（${C.fmtClock(res.checked_in_at)}）` : `✓ ${name} 報到完成${res.signed ? '（已簽名）' : ''}`, 'ok');
   }catch(e){ say(e.message, 'err'); }
   busy.delete(name);
   await refresh();
@@ -320,10 +408,12 @@ async function undo(rec){
 async function checkinGuest(){
   const name = $('g-name').value.trim();
   if(!name){ say('請輸入來賓姓名。', 'err'); $('g-name').focus(); return; }
+  const sign = await openSign(`來賓 ${name}　報到`);
+  if(!sign.ok) return;
   $('g-btn').disabled = true;
   try{
-    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: true, p_org: $('g-org').value.trim() });
-    say(res.already ? `${name} 已經報到過了` : `✓ 來賓 ${name} 報到完成`, 'ok');
+    const res = await rpc('event_checkin_desk', { p_code: code, p_name: name, p_guest: true, p_org: $('g-org').value.trim(), p_signature: sign.sig });
+    say(res.already ? `${name} 已經報到過了` : `✓ 來賓 ${name} 報到完成${res.signed ? '（已簽名）' : ''}`, 'ok');
     $('g-name').value = ''; $('g-org').value = '';
   }catch(e){ say(e.message, 'err'); }
   $('g-btn').disabled = false;
@@ -332,7 +422,7 @@ async function checkinGuest(){
 
 async function refresh(){
   try{
-    checkins = await api(`tada_event_checkins?event_code=eq.${encodeURIComponent(code)}&select=id,name,kind,org,method,checked_in_at&order=checked_in_at.desc`);
+    checkins = await api(`tada_event_checkins?event_code=eq.${encodeURIComponent(code)}&select=id,name,kind,org,method,checked_in_at,sig:tada_event_checkin_signatures(checkin_id)&order=checked_in_at.desc`);
     render();
     renderFullInfo();
   }catch(e){ say('更新失敗：' + e.message, 'err'); }
@@ -358,6 +448,8 @@ TadaAuth.gate({ need:'staff', title:'報到台' }).then(async () => {
   // 搜尋一律找全部的人，不受目前分類影響
   $('q').addEventListener('input', () => { tab = 'all'; page = 0; render(); });
   new ResizeObserver(() => render()).observe($('grid'));
+  initPad();
+  $('q').addEventListener('input', render);
   $('g-name').addEventListener('keydown', e => { if(e.key === 'Enter') checkinGuest(); });
   await Promise.all([refresh(), loadQr()]);
   setInterval(() => { if(!document.hidden) refresh(); }, REFRESH_MS);

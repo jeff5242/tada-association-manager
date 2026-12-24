@@ -66,5 +66,30 @@ DO $$ DECLARE n INT; BEGIN
   IF n <> 1 THEN RAISE EXCEPTION 'FAIL 6b: LINE 報到預設 method 應為 line'; END IF;
 END $$;
 
+-- 7. 簽名：有簽存一筆、沒簽不存、格式錯擋下、取消報到一併刪除、非後台人員讀不到
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"email":"desk-staff@example.test"}', true);
+DO $$ DECLARE r JSONB; BEGIN
+  r := event_checkin_desk('t-desk', '簽名來賓', TRUE, NULL, 'data:image/png;base64,iVBORw0KGgo=');
+  IF NOT (r ->> 'signed')::boolean THEN RAISE EXCEPTION 'FAIL 7a: %', r; END IF;
+  r := event_checkin_desk('t-desk', '沒簽來賓', TRUE, NULL, '  ');
+  IF (r ->> 'signed')::boolean THEN RAISE EXCEPTION 'FAIL 7b: %', r; END IF;
+  BEGIN PERFORM event_checkin_desk('t-desk', '亂簽來賓', TRUE, NULL, '<svg onload=alert(1)>'); RAISE EXCEPTION 'FAIL 7c';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE '簽名格式%' THEN RAISE; END IF; END;
+  IF (SELECT count(*) FROM tada_event_checkin_signatures s JOIN tada_event_checkins c ON c.id = s.checkin_id WHERE c.event_code = 't-desk') <> 1
+    THEN RAISE EXCEPTION 'FAIL 7d: 後台人員應讀到 1 筆簽名'; END IF;
+END $$;
+SELECT set_config('request.jwt.claims', '{"email":"nobody@example.test"}', true);
+DO $$ BEGIN
+  IF (SELECT count(*) FROM tada_event_checkin_signatures) <> 0 THEN RAISE EXCEPTION 'FAIL 7e: 非後台人員不應讀到簽名'; END IF;
+END $$;
+RESET ROLE;
+DELETE FROM tada_event_checkins WHERE event_code = 't-desk' AND name = '簽名來賓';
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM tada_event_checkin_signatures s LEFT JOIN tada_event_checkins c ON c.id = s.checkin_id WHERE c.id IS NULL)
+    THEN RAISE EXCEPTION 'FAIL 7f: 取消報到應一併刪除簽名'; END IF;
+  IF (SELECT count(*) FROM pg_proc WHERE proname = 'event_checkin_desk') <> 1 THEN RAISE EXCEPTION 'FAIL 7g: event_checkin_desk 應只有一個版本'; END IF;
+END $$;
+
 SELECT 'tada_event_checkin_desk_test: 全部通過' AS result;
 ROLLBACK;

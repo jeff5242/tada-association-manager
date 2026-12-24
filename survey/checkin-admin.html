@@ -166,7 +166,8 @@ function renderList(){
     links.appendChild(csv);
     if(isAdmin){
       const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '調整報到時段'; ed.onclick = () => edit.classList.toggle('hide');
-      links.appendChild(ed);
+      const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'danger'; rs.textContent = '清除報到紀錄'; rs.onclick = () => resetCheckins(e);
+      links.append(ed, rs);
     }
     box.append(top, links);
 
@@ -190,6 +191,21 @@ function renderList(){
     }
     $('list').appendChild(box);
   });
+}
+
+const RESET_WORD = '清除';
+async function resetCheckins(e){
+  const n = e.roster_in + e.guests_in;
+  $('list-msg').className = 'msg err';
+  if(!n){ $('list-msg').className = 'msg'; $('list-msg').textContent = `「${e.title}」目前沒有報到紀錄，不必清除。`; return; }
+  const typed = prompt(`「${e.title}」有 ${n} 筆報到紀錄（LINE 報到和報到台都算）。\n清除後無法復原；要保留請先按「下載報到名單 CSV」。\nQR Code 和名單不會刪除。\n\n確定清除，請輸入「${RESET_WORD}」：`);
+  if(typed === null) return;
+  if(typed.trim() !== RESET_WORD){ $('list-msg').textContent = `沒有清除：輸入的不是「${RESET_WORD}」。`; return; }
+  try{
+    const r = await rpc('event_checkin_reset', { p_code: e.code });
+    await load();
+    $('list-msg').className = 'msg ok'; $('list-msg').textContent = `已清除「${e.title}」的 ${r.deleted} 筆報到紀錄。`;
+  }catch(err){ $('list-msg').textContent = '清除失敗：' + err.message; }
 }
 
 function csvCell(v){ let s = String(v ?? ''); if(/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }
