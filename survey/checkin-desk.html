@@ -104,6 +104,21 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 .sheet .row button{padding:13px 20px;font-size:16px;font-weight:700;font-family:inherit;border-radius:10px;cursor:pointer;border:1.5px solid var(--line);background:#fff;color:var(--ink);}
 .sheet .row button.primary{background:var(--green-deep);border-color:var(--green-deep);color:var(--gold-light);padding:13px 28px;}
 .sheet .note{font-size:12px;color:#9a917c;margin-top:10px;}
+.sheet.ask{width:min(520px,100%);}
+.undo-who{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--done);color:#fff;}
+.undo-who .n{font-size:26px;font-weight:700;line-height:1.3;}
+.undo-who .i{font-size:15px;color:#d6ecd9;margin-top:2px;}
+.undo-warn{margin-top:12px;font-size:15px;font-weight:700;color:var(--red);}
+.sheet .stack{display:flex;flex-direction:column;gap:12px;margin-top:18px;}
+.sheet .stack button{position:relative;overflow:hidden;min-height:60px;font-size:18px;font-weight:700;font-family:inherit;border-radius:12px;cursor:pointer;}
+#undo-keep{border:none;background:var(--green-deep);color:var(--gold-light);}
+#undo-hold{border:2px solid var(--red);background:#fff;color:var(--red);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+#undo-hold .fill{position:absolute;inset:0;background:var(--red);opacity:.22;transform:scaleX(0);transform-origin:left;transition:transform .15s;}
+#undo-hold.holding .fill{transform:scaleX(1);transition:transform var(--hold) linear;}
+#undo-hold .txt{position:relative;pointer-events:none;}
+.sheet .stack button:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+/* 從主畫面開啟時，iPadOS 會把狀態列下緣模糊，標題要往下避開 */
+@media (display-mode: standalone){#app{padding-top:30px;}}
 </style>
 </head>
 <body>
@@ -162,10 +177,22 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
     <div class="row">
       <button type="button" id="sig-clear">清除重簽</button>
       <span class="sp"></span>
-      <button type="button" id="sig-cancel">取消</button>
+      <button type="button" id="sig-cancel">返回，不報到</button>
       <button type="button" id="sig-ok" class="primary">確認報到</button>
     </div>
     <div class="note">簽名只用於本次會議的簽到表。</div>
+  </div>
+</div>
+
+<div id="undo-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="undo-title">
+  <div class="sheet ask">
+    <h3 id="undo-title">要取消這個人的報到嗎？</h3>
+    <div class="undo-who"><div class="n" id="undo-name"></div><div class="i" id="undo-info"></div></div>
+    <div class="undo-warn hide" id="undo-warn">簽名也會一起刪除，無法復原。</div>
+    <div class="stack">
+      <button type="button" id="undo-keep">保留報到</button>
+      <button type="button" id="undo-hold"><span class="fill"></span><span class="txt" id="undo-hold-txt"></span></button>
+    </div>
   </div>
 </div>
 
@@ -247,6 +274,51 @@ function initPad(){
   $('sig-ok').onclick = () => closeSign({ ok: true, sig: padExport() });
   document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && pad.resolve) closeSign({ ok: false, sig: null }); });
 }
+
+// 取消報到視窗：要按住 HOLD_MS 才會取消，避免誤觸。回傳 Promise<boolean>
+const HOLD_MS = 1000;
+const HOLD_TEXT = '按住 1 秒，確定取消報到';
+const ask = { resolve: null, timer: null };
+function openUndo(rec){
+  const person = roster.find(r => r.name === rec.name);
+  const role = rec.kind === 'guest' ? (rec.org || '來賓') : (person && person.role) || '';
+  $('undo-name').textContent = rec.name;
+  $('undo-info').textContent = [role, recText(rec)].filter(Boolean).join('｜');
+  $('undo-warn').classList.toggle('hide', !isSigned(rec));
+  $('undo-hold-txt').textContent = HOLD_TEXT;
+  $('undo-modal').classList.add('on');
+  return new Promise(res => { ask.resolve = res; });
+}
+function closeUndo(ok){
+  stopHold(false);
+  $('undo-modal').classList.remove('on');
+  const r = ask.resolve; ask.resolve = null;
+  if(r) r(ok);
+}
+function startHold(){
+  if(ask.timer || !ask.resolve) return;
+  $('undo-hold').classList.add('holding');
+  $('undo-hold-txt').textContent = '繼續按住…';
+  ask.timer = setTimeout(() => closeUndo(true), HOLD_MS);
+}
+function stopHold(early){
+  clearTimeout(ask.timer);
+  if(ask.timer && early) $('undo-hold-txt').textContent = '太快放開了，請' + HOLD_TEXT;
+  ask.timer = null;
+  $('undo-hold').classList.remove('holding');
+}
+function initUndo(){
+  const b = $('undo-hold'), isKey = ev => ev.key === 'Enter' || ev.key === ' ';
+  b.style.setProperty('--hold', `${HOLD_MS}ms`);
+  b.addEventListener('pointerdown', ev => { ev.preventDefault(); startHold(); });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(t => b.addEventListener(t, () => stopHold(true)));
+  b.addEventListener('contextmenu', ev => ev.preventDefault());
+  b.addEventListener('keydown', ev => { if(isKey(ev)){ ev.preventDefault(); startHold(); } });
+  b.addEventListener('keyup', ev => { if(isKey(ev)) stopHold(true); });
+  $('undo-keep').onclick = () => closeUndo(false);
+  document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && ask.resolve) closeUndo(false); });
+}
+const recText = rec => `${C.fmtClock(rec.checked_in_at)} ${rec.method === 'desk' ? '報到台' : 'LINE'}${isSigned(rec) ? '・已簽名' : ''}`;
 const isSigned = c => !!c.sig && (!Array.isArray(c.sig) || c.sig.length > 0);
 
 function drawQr(el, size){
@@ -332,7 +404,7 @@ function tile(name, sub, rec, onClick){
   const n = document.createElement('div'); n.className = 'n'; n.textContent = name;
   const r = document.createElement('div'); r.className = 'r'; r.textContent = sub || '';
   const s = document.createElement('div'); s.className = 's';
-  s.textContent = rec ? `${C.fmtClock(rec.checked_in_at)} ${rec.method === 'desk' ? '報到台' : 'LINE'}${isSigned(rec) ? '・已簽名' : ''}` : '點一下報到';
+  s.textContent = rec ? recText(rec) : '點一下報到';
   b.append(n, r, s);
   b.disabled = busy.has(name);
   b.onclick = onClick;
@@ -393,7 +465,7 @@ async function onTile(name, rec){
 }
 
 async function undo(rec){
-  if(!confirm(`取消「${rec.name}」的報到？`)) return;
+  if(!(await openUndo(rec))) return;
   try{
     const r = await fetch(`${window.TADA_SB_URL}/rest/v1/tada_event_checkins?id=eq.${rec.id}`, {
       method:'DELETE', headers: Object.assign({ Prefer:'return=representation' }, TadaAuth.headers()),
@@ -449,6 +521,7 @@ TadaAuth.gate({ need:'staff', title:'報到台' }).then(async () => {
   $('q').addEventListener('input', () => { tab = 'all'; page = 0; render(); });
   new ResizeObserver(() => render()).observe($('grid'));
   initPad();
+  initUndo();
   $('q').addEventListener('input', render);
   $('g-name').addEventListener('keydown', e => { if(e.key === 'Enter') checkinGuest(); });
   await Promise.all([refresh(), loadQr()]);
