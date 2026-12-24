@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>簽到表｜TADA</title>
+<meta name="robots" content="noindex">
+<script src="/assets/liff-common.js"></script>
+<script src="/assets/tada-auth.js"></script>
+<script src="/survey/checkin-common.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#1a1a14;--green-deep:#1e3320;--green-light:#5a8a60;--gold:#b8913a;--gold-light:#d4a853;--line:#cfc6ae;--cream:#f3efe4;}
+@page{size:A4;margin:14mm 12mm 14mm;}
+body{font-family:'Noto Sans TC',sans-serif;color:var(--ink);background:#e9e5da;}
+#app{display:none;}
+.toolbar{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 16px;background:var(--green-deep);color:#e6efe7;font-size:14px;}
+.toolbar button{padding:10px 22px;font-size:15px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--gold-light);color:var(--green-deep);cursor:pointer;}
+.toolbar .err{color:#ffb4a8;font-weight:700;}
+.sheet{width:210mm;min-height:297mm;margin:18px auto;background:#fff;padding:14mm 12mm;box-shadow:0 4px 24px rgba(0,0,0,.12);}
+.org{font-size:11pt;letter-spacing:.2em;color:var(--green-light);text-align:center;}
+h1{font-family:'Noto Serif TC',serif;font-weight:900;font-size:19pt;text-align:center;margin-top:2mm;color:var(--green-deep);}
+h1 small{display:block;font-size:12pt;font-weight:700;letter-spacing:.4em;margin-top:1mm;color:var(--ink);}
+.info{display:flex;justify-content:center;gap:8mm;flex-wrap:wrap;font-size:10pt;margin-top:3mm;}
+.stats{display:flex;justify-content:center;gap:6mm;font-size:10pt;margin:3mm 0 1mm;padding:2mm 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;}
+.stats b{font-size:11pt;}
+h2{font-size:12pt;margin:5mm 0 2mm;color:var(--green-deep);break-after:avoid;}
+h2 small{font-weight:500;font-size:9.5pt;color:var(--green-light);margin-left:2mm;}
+table{width:100%;border-collapse:collapse;font-size:10.5pt;}
+thead{display:table-header-group;}
+th{background:var(--cream);font-weight:700;font-size:9.5pt;padding:1.6mm 2mm;border:1px solid var(--line);text-align:left;}
+td{border:1px solid var(--line);padding:0 2mm;height:15mm;vertical-align:middle;}
+tr{break-inside:avoid;}
+td.no{width:9mm;text-align:center;color:#7c7462;font-variant-numeric:tabular-nums;}
+td.name{width:28mm;font-weight:700;font-size:11.5pt;}
+td.role{width:44mm;font-size:9.5pt;}
+td.time{width:24mm;font-size:9.5pt;font-variant-numeric:tabular-nums;}
+td.time .how{display:block;color:#8a826d;font-size:8pt;}
+td.sig{text-align:center;}
+td.sig img{max-height:12.5mm;max-width:100%;vertical-align:middle;}
+td.absent{color:#a39b86;font-size:9pt;}
+.empty{font-size:10pt;color:#8a826d;padding:2mm 0;}
+.foot{margin-top:5mm;font-size:8.5pt;color:#8a826d;display:flex;justify-content:space-between;}
+@media print{
+  body{background:#fff;}
+  .toolbar{display:none;}
+  .sheet{width:auto;min-height:0;margin:0;padding:0;box-shadow:none;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="toolbar">
+    <span id="tb-msg">按「下載 PDF」，在列印視窗把印表機選成「另存為 PDF」或「儲存為 PDF」。</span>
+    <button type="button" id="pdf-btn" onclick="window.print()">下載 PDF</button>
+  </div>
+  <div class="sheet" id="sheet">
+    <div class="org">台灣科技農企業發展協會</div>
+    <h1 id="title">簽到表</h1>
+    <div class="info" id="info"></div>
+    <div class="stats" id="stats"></div>
+    <div id="sections"></div>
+    <div class="foot"><span id="made"></span><span>簽名為報到時於現場報到台留存</span></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const C = window.TadaCheckin;
+const code = new URLSearchParams(location.search).get('e') || '';
+
+async function api(path){
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, { headers: TadaAuth.headers() });
+  const text = await r.text();
+  const data = text ? JSON.parse(text) : null;
+  if(!r.ok) throw new Error((data && data.message) || ('HTTP ' + r.status));
+  return data;
+}
+
+function cell(tr, cls, text){ const td = document.createElement('td'); td.className = cls; if(text != null) td.textContent = text; tr.appendChild(td); return td; }
+
+// rows: [{ name, role, rec }]；rec 沒有代表未報到
+function section(title, rows, roleHead){
+  const wrap = document.createDocumentFragment();
+  const h = document.createElement('h2'); h.textContent = title;
+  const sm = document.createElement('small'); sm.textContent = `${rows.filter(r => r.rec).length}／${rows.length} 已報到`;
+  if(rows.length) h.appendChild(sm);
+  wrap.appendChild(h);
+  if(!rows.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '無'; wrap.appendChild(e); return wrap; }
+  const t = document.createElement('table');
+  const head = document.createElement('thead'); const hr = document.createElement('tr');
+  ['序', '姓名', roleHead, '報到時間', '簽名'].forEach(x => { const th = document.createElement('th'); th.textContent = x; hr.appendChild(th); });
+  head.appendChild(hr);
+  const body = document.createElement('tbody');
+  rows.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    cell(tr, 'no', String(i + 1));
+    cell(tr, 'name', r.name);
+    cell(tr, 'role', r.role || '');
+    if(r.rec){
+      const td = cell(tr, 'time', C.fmtClock(r.rec.checked_in_at));
+      const how = document.createElement('span'); how.className = 'how'; how.textContent = r.rec.method === 'desk' ? '報到台' : 'LINE'; td.appendChild(how);
+      const sg = cell(tr, 'sig');
+      if(r.sig){ const img = document.createElement('img'); img.src = r.sig; img.alt = `${r.name} 簽名`; sg.appendChild(img); }
+    }else{
+      cell(tr, 'time absent', '未報到');
+      cell(tr, 'sig');
+    }
+    body.appendChild(tr);
+  });
+  t.append(head, body); wrap.appendChild(t);
+  return wrap;
+}
+
+async function build(){
+  const q = encodeURIComponent(code);
+  const [ev, roster, checkins] = await Promise.all([
+    api(`tada_event_surveys?code=eq.${q}&select=title,date_text,venue`),
+    api(`tada_event_survey_roster?event_code=eq.${q}&select=name,role,sort&order=sort`),
+    api(`tada_event_checkins?event_code=eq.${q}&select=id,name,kind,org,method,checked_in_at&order=checked_in_at`),
+  ]);
+  if(!ev.length) throw new Error('找不到這場活動。');
+  const sigs = checkins.length
+    ? await api(`tada_event_checkin_signatures?checkin_id=in.(${checkins.map(c => c.id).join(',')})&select=checkin_id,image`)
+    : [];
+  const sigOf = new Map(sigs.map(s => [s.checkin_id, s.image]));
+  const byName = new Map(checkins.map(c => [c.name, c]));
+  const row = p => { const rec = byName.get(p.name); return { name: p.name, role: p.role, rec, sig: rec && sigOf.get(rec.id) }; };
+
+  const e = ev[0];
+  document.title = `${e.title}｜簽到表`;
+  $('title').textContent = e.title;
+  const small = document.createElement('small'); small.textContent = '簽到表'; $('title').appendChild(small);
+  $('info').replaceChildren(...[e.date_text && `日期：${e.date_text}`, e.venue && `地點：${e.venue}`].filter(Boolean).map(t => { const s = document.createElement('span'); s.textContent = t; return s; }));
+
+  const formal = roster.filter(p => C.isFormal(p.role)).map(row);
+  const others = roster.filter(p => !C.isFormal(p.role)).map(row);
+  const guests = checkins.filter(c => c.kind === 'guest').map(c => ({ name: c.name, role: c.org || '', rec: c, sig: sigOf.get(c.id) }));
+  const sum = C.summarize(roster, checkins);
+  const stat = (label, val) => { const s = document.createElement('span'); s.append(document.createTextNode(label + ' ')); const b = document.createElement('b'); b.textContent = val; s.appendChild(b); return s; };
+  const stats = [stat('已報到', `${sum.total} 人`)];
+  if(sum.directors.total) stats.push(stat('理事', `${sum.directors.in}／${sum.directors.total}`));
+  if(sum.supervisors.total) stats.push(stat('監事', `${sum.supervisors.in}／${sum.supervisors.total}`));
+  if(sum.observers.total) stats.push(stat(formal.length ? '列席' : '名單', `${sum.observers.in}／${sum.observers.total}`));
+  stats.push(stat('來賓', `${sum.guests} 人`));
+  stats.push(stat('簽名', `${sigs.length} 份`));
+  $('stats').replaceChildren(...stats);
+
+  const box = $('sections'); box.replaceChildren();
+  if(formal.length) box.appendChild(section('出席：理事、監事', formal, '職稱'));
+  if(others.length || !formal.length) box.appendChild(section(formal.length ? '列席' : '名單', others, '職稱'));
+  box.appendChild(section('來賓', guests, '單位與職稱'));
+  $('made').textContent = `產製時間：${C.fmtTime(new Date().toISOString())}`;
+}
+
+TadaAuth.gate({ need:'staff', title:'簽到表' }).then(async () => {
+  $('app').style.display = 'block';
+  if(!code){ $('tb-msg').textContent = '網址缺少活動代碼（?e=…），請從「活動報到管理」開啟。'; $('tb-msg').className = 'err'; $('pdf-btn').disabled = true; return; }
+  try{ await build(); }
+  catch(err){ $('tb-msg').textContent = '讀取失敗：' + err.message; $('tb-msg').className = 'err'; $('pdf-btn').disabled = true; }
+});
+</script>
+</body>
+</html>

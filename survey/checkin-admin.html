@@ -163,7 +163,7 @@ function renderList(){
     const q = encodeURIComponent(e.code);
     links.append(link('報到 QR Code', `checkin-qr.html?e=${q}`), link('報到台（iPad）', `checkin-desk.html?e=${q}`), link('現場統計（投影用）', `checkin-live.html?e=${q}`), link('報到名單', `results.html?e=${q}`));
     const csv = document.createElement('button'); csv.type = 'button'; csv.textContent = '下載報到名單 CSV'; csv.onclick = () => downloadCsv(e);
-    links.appendChild(csv);
+    links.append(link('下載簽到表（PDF）', `checkin-sheet.html?e=${q}`), csv);
     if(isAdmin){
       const ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '調整報到時段'; ed.onclick = () => edit.classList.toggle('hide');
       const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'danger'; rs.textContent = '清除報到紀錄'; rs.onclick = () => resetCheckins(e);
