@@ -59,26 +59,51 @@
       body: JSON.stringify(body),
     });
     var data = await r.json().catch(function () { return {}; });
-    if (!r.ok) throw new Error(data.error_description || data.msg || data.error || ('HTTP ' + r.status));
+    if (!r.ok) {
+      var err = new Error(data.error_description || data.msg || data.error || ('HTTP ' + r.status));
+      err.status = r.status;
+      throw err;
+    }
     return fromTokenResponse(data);
   }
+
+  // 別的分頁換新過權杖時，localStorage 裡的會比記憶體裡的新：改用它，不要拿舊的 refresh token 去換
+  function adoptStored() {
+    var stored = load();
+    if (stored && stored.refresh_token && (!session || stored.expires_at > session.expires_at)) session = stored;
+    return session;
+  }
+
+  // 伺服器明確拒絕（4xx）才登出；網路斷線、逾時、5xx 都保留登入，下次再換
+  function isRejected(e) { return !!(e && e.status >= 400 && e.status < 500); }
 
   async function refresh() {
     if (!session || !session.refresh_token) return null;
     if (!refreshing) {
-      refreshing = tokenRequest('refresh_token', { refresh_token: session.refresh_token })
+      var used = session.refresh_token;
+      refreshing = tokenRequest('refresh_token', { refresh_token: used })
         .then(function (s) { save(s); return s; })
-        .catch(function () { save(null); return null; })
+        .catch(function (e) {
+          if (!isRejected(e)) return session;
+          // 被拒絕時，可能是別的分頁剛換新、舊的 refresh token 已作廢：先看 localStorage 有沒有新的
+          var stored = load();
+          if (stored && stored.refresh_token && stored.refresh_token !== used) { session = stored; return session; }
+          save(null);
+          return null;
+        })
         .finally(function () { refreshing = null; });
     }
     return refreshing;
   }
 
   async function ensureFresh() {
-    if (!session) return null;
+    if (!adoptStored()) return null;
     if (session.expires_at - nowS() > REFRESH_MARGIN_S) return session;
     return refresh();
   }
+
+  // 權杖還有效（沒過期）才算登入中；網路斷線時保留的舊權杖不算
+  function isValid() { return !!(session && session.expires_at > nowS()); }
 
   // Email 登入連結回來時，權杖在網址 # 後面；收下後把網址清乾淨
   function consumeRedirect() {
@@ -306,6 +331,8 @@
     }
     setInterval(ensureFresh, CHECK_EVERY_MS);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) ensureFresh(); });
+    window.addEventListener('online', function () { ensureFresh(); });
+    window.addEventListener('storage', function (ev) { if (ev.key === STORE_KEY) adoptStored(); });
     return { email: session.email, role: role, label: ROLE_LABEL[role] };
   }
 
@@ -317,6 +344,7 @@
     token: function () { return session ? session.access_token : null; },
     email: function () { return session ? session.email : null; },
     ensureFresh: ensureFresh,
+    isValid: isValid,
     signOut: signOut,
   };
 })();

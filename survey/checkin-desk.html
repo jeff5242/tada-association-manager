@@ -97,7 +97,8 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 .sheet.small{width:min(460px,100%);}
 .sign-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:12px;}
 @media (min-width: 760px){.sheet:not(.sign-only) .sign-grid{grid-template-columns:1fr 250px;}}
-.sheet.sign-only .cam-col,.sheet.sign-only .intent{display:none;}
+.sheet.sign-only .cam-col,.sheet.sign-only .intent,.sheet.no-photo .cam-col{display:none;}
+.sheet.no-photo .sign-grid{grid-template-columns:1fr !important;}
 .cam-col{display:flex;flex-direction:column;gap:8px;}
 .cam{position:relative;width:100%;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#1e2a20;}
 .cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);}
@@ -146,6 +147,7 @@ h2 small{font-weight:500;color:var(--green-light);margin-left:6px;}
 .sheet .stack button:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
 /* 從主畫面開啟時，iPadOS 會把狀態列下緣模糊，標題要往下避開 */
 @media (display-mode: standalone){#app{padding-top:30px;}}
+.msg .relogin{margin-left:12px;padding:6px 16px;font-size:15px;font-weight:700;font-family:inherit;border:none;border-radius:8px;background:var(--green-deep);color:var(--gold-light);cursor:pointer;}
 </style>
 </head>
 <body>
@@ -300,6 +302,8 @@ function padExport(){
   return out.toDataURL('image/png');
 }
 // 報到拍照：前鏡頭，按「確認報到」時擷取一張 JPEG
+// 方乃正 2026-12-24：拍照下一版再啟用，現在關閉（不開相機、不顯示拍照告知、不送照片）
+const PHOTO_ENABLED = false;
 const PHOTO_W = 480;
 const PHOTO_QUALITY = 0.72;
 const cam = { stream: null, failed: false };
@@ -320,7 +324,7 @@ function renderCam(){
 }
 function capturePhoto(){
   const v = $('cam-video');
-  if($('photo-decline').checked || !cam.stream || !v.videoWidth) return null;
+  if(!PHOTO_ENABLED || $('photo-decline').checked || !cam.stream || !v.videoWidth) return null;
   const c = document.createElement('canvas');
   c.width = PHOTO_W; c.height = Math.round(PHOTO_W * v.videoHeight / v.videoWidth);
   c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
@@ -341,7 +345,8 @@ function openSign(title, mode){
   if($('intent-cb')) $('intent-cb').checked = false;
   $('sig-modal').classList.add('on');
   padReset();
-  if(!signOnly){ renderCam(); startCamera().then(renderCam); }
+  $('sig-sheet').classList.toggle('no-photo', !PHOTO_ENABLED);
+  if(!signOnly && PHOTO_ENABLED){ renderCam(); startCamera().then(renderCam); }
   return new Promise(res => { pad.resolve = res; });
 }
 function closeSign(result){
@@ -357,7 +362,7 @@ function confirmSign(){
     return;
   }
   const photo = capturePhoto();
-  closeSign({ ok: true, sig, photo, declined: $('photo-decline').checked,
+  closeSign({ ok: true, sig, photo, declined: PHOTO_ENABLED && $('photo-decline').checked,
               intent: !!($('intent-cb') && $('intent-cb').checked) });
 }
 
@@ -476,16 +481,35 @@ async function loadQr(){
   }catch(e){ $('qr-note').textContent = '讀取 QR Code 失敗：' + e.message; $('qr-full-btn').classList.add('hide'); }
 }
 
-async function api(path, opts){
-  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, Object.assign({ headers: TadaAuth.headers() }, opts || {}));
+// 每次呼叫前先確認登入權杖有效；被拒（沒登入、權杖過期）時換新一次再試，還是不行就請工作人員重新登入
+const AUTH_LOST = '登入已過期';
+const isAuthError = (status, data) => status === 401 || status === 403
+  || /permission denied|JWT/i.test((data && data.message) || '');
+async function apiOnce(path, opts){
+  await TadaAuth.ensureFresh();
+  const extra = Object.assign({}, opts && opts.headers, (opts && opts.json) ? { 'Content-Type':'application/json' } : {});
+  const r = await fetch(`${window.TADA_SB_URL}/rest/v1/${path}`, Object.assign({}, opts || {}, { headers: TadaAuth.headers(extra) }));
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
+  return { r, data };
+}
+async function api(path, opts){
+  let { r, data } = await apiOnce(path, opts);
+  if(!r.ok && isAuthError(r.status, data) && TadaAuth.isValid()) ({ r, data } = await apiOnce(path, opts));
+  if(!r.ok && isAuthError(r.status, data)){ showAuthLost(); throw new Error(AUTH_LOST); }
   if(!r.ok) throw new Error((data && data.message) || ('HTTP ' + r.status));
   return data;
 }
-const rpc = (fn, body) => api(`rpc/${fn}`, { method:'POST', headers: Object.assign({ 'Content-Type':'application/json' }, TadaAuth.headers()), body: JSON.stringify(body) });
+const rpc = (fn, body) => api(`rpc/${fn}`, { method:'POST', json: true, body: JSON.stringify(body) });
 
-function say(text, kind){ $('msg').textContent = text; $('msg').className = 'msg ' + (kind || ''); }
+function showAuthLost(){
+  const m = $('msg'); m.className = 'msg err'; m.replaceChildren(`${AUTH_LOST}，這次沒有報到成功。請按「重新登入」，登入後再點一次名字。`);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'relogin'; b.textContent = '重新登入';
+  b.onclick = () => location.reload();
+  m.appendChild(b);
+}
+
+function say(text, kind){ if(String(text).endsWith(AUTH_LOST)) return; $('msg').textContent = text; $('msg').className = 'msg ' + (kind || ''); }
 
 function tabButton(key, label, val, total){
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tab';
@@ -607,11 +631,8 @@ async function resign(rec){
 async function undo(rec){
   if(!(await openUndo(rec))) return;
   try{
-    const r = await fetch(`${window.TADA_SB_URL}/rest/v1/tada_event_checkins?id=eq.${rec.id}`, {
-      method:'DELETE', headers: Object.assign({ Prefer:'return=representation' }, TadaAuth.headers()),
-    });
-    if(!r.ok) throw new Error('HTTP ' + r.status);
-    if(!(await r.json()).length) throw new Error('沒有刪到資料，可能已經取消過。');
+    const rows = await api(`tada_event_checkins?id=eq.${rec.id}`, { method:'DELETE', headers: { Prefer:'return=representation' } });
+    if(!rows || !rows.length) throw new Error('沒有刪到資料，可能已經取消過。');
     say(`已取消 ${rec.name} 的報到`, '');
   }catch(e){ say('取消失敗：' + e.message, 'err'); }
   await refresh();
